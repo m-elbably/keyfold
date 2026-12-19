@@ -93,6 +93,8 @@ interface VaultListPanelProps {
   onScroll: (top: number) => void;
   onToggleSelected: (cipherId: string, checked: boolean) => void;
   onSelectCipher: (cipherId: string) => void;
+  onOpenFolders: () => void;
+  folderName: (id: string | null | undefined) => string;
   listSubtitle: (cipher: Cipher) => string;
 }
 
@@ -102,8 +104,14 @@ interface CipherListItemProps {
   checked: boolean;
   duplicateGroupIndex: number | null;
   subtitle: string;
+  folder: string;
   onToggleSelected: (cipherId: string, checked: boolean) => void;
   onSelectCipher: (cipherId: string) => void;
+}
+
+function formatEditedDate(value?: string): string {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString() : '';
 }
 
 type MobileFilterMenuKey = 'duplicate' | 'menu' | 'type' | 'folder';
@@ -145,6 +153,8 @@ const CipherListItem = memo(function CipherListItem(props: CipherListItemProps) 
           </span>
           <span className="list-sub" title={props.subtitle}>{props.subtitle}</span>
         </div>
+        <span className="list-cell list-cell-folder" title={props.folder}>{props.folder}</span>
+        <span className="list-cell list-cell-date">{formatEditedDate(props.cipher.revisionDate)}</span>
       </button>
     </div>
   );
@@ -401,13 +411,16 @@ export default function VaultListPanel(props: VaultListPanelProps) {
             </>
           )}
         </div>
-        {props.isMobileLayout && (
-          <div className="mobile-vault-filter-row" aria-label={t('txt_filter')}>
-            {renderMobileFilterMenu('menu', t('txt_menu'), menuFilterSelected, <LayoutGrid size={14} />, menuFilterOptions)}
-            {renderMobileFilterMenu('type', t('txt_type'), typeFilterSelected, <Globe size={14} />, typeMobileFilterOptions)}
-            {renderMobileFilterMenu('folder', t('txt_folder'), folderFilterSelected, <FolderIcon size={14} />, folderMobileFilterOptions)}
-          </div>
-        )}
+        <div className="mobile-vault-filter-row" aria-label={t('txt_filter')}>
+          {renderMobileFilterMenu('menu', t('txt_menu'), menuFilterSelected, <LayoutGrid size={14} />, menuFilterOptions)}
+          {renderMobileFilterMenu('type', t('txt_type'), typeFilterSelected, <Globe size={14} />, typeMobileFilterOptions)}
+          {renderMobileFilterMenu('folder', t('txt_folder'), folderFilterSelected, <FolderIcon size={14} />, folderMobileFilterOptions)}
+          {!props.isMobileLayout && (
+            <button type="button" className="btn btn-secondary small vault-folders-btn" onClick={props.onOpenFolders}>
+              <FolderIcon size={14} className="btn-icon" /> {t('txt_folders')}
+            </button>
+          )}
+        </div>
       </div>
       {!props.selectedCount && props.isMobileLayout && props.sidebarFilter.kind !== 'duplicates' && typeof document !== 'undefined' && props.mobileFabVisible
         ? createPortal(createMenu, document.body)
@@ -432,6 +445,7 @@ export default function VaultListPanel(props: VaultListPanelProps) {
                 checked={!!props.selectedMap[cipher.id]}
                 duplicateGroupIndex={props.sidebarFilter.kind === 'duplicates' ? props.duplicateGroupIndexById.get(cipher.id) ?? null : null}
                 subtitle={props.listSubtitle(cipher)}
+                folder={cipher.folderId ? props.folderName(cipher.folderId) : ''}
                 onToggleSelected={props.onToggleSelected}
                 onSelectCipher={props.onSelectCipher}
               />

@@ -1,6 +1,5 @@
-import { ArrowUpDown, ChevronDown, Clock3, Cloud, FileClock, Folder as FolderIcon, KeyRound, Lock, LogOut, MonitorSmartphone, Send as SendIcon, Settings as SettingsIcon, ShieldCheck, ShieldUser, Sparkles, Users } from 'lucide-preact';
-import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { ChevronDown, Clock3, Folder as FolderIcon, KeyRound, Lock, LogOut, Send as SendIcon, Settings as SettingsIcon, ShieldUser, Sparkles } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Link } from 'wouter';
 import AppMainRoutes from '@/components/AppMainRoutes';
 import NetworkStatusBadge from '@/components/NetworkStatusBadge';
@@ -28,34 +27,6 @@ interface AppAuthenticatedShellProps {
   mainRoutesProps: AppMainRoutesProps;
 }
 
-const NAV_GROUPS_STORAGE_KEY = 'nodewarden.navGroups';
-
-const DEFAULT_EXPANDED_GROUPS = {
-  tools: true,
-  settings: true,
-  management: true,
-};
-
-type NavGroup = keyof typeof DEFAULT_EXPANDED_GROUPS;
-type ExpandedGroups = Record<NavGroup, boolean>;
-
-function readExpandedGroups(): ExpandedGroups {
-  if (typeof window === 'undefined') return DEFAULT_EXPANDED_GROUPS;
-  try {
-    const saved = window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY);
-    if (!saved) return DEFAULT_EXPANDED_GROUPS;
-    const parsed = JSON.parse(saved) as Partial<ExpandedGroups>;
-    return {
-      tools: typeof parsed.tools === 'boolean' ? parsed.tools : DEFAULT_EXPANDED_GROUPS.tools,
-      settings: typeof parsed.settings === 'boolean' ? parsed.settings : DEFAULT_EXPANDED_GROUPS.settings,
-      management: typeof parsed.management === 'boolean' ? parsed.management : DEFAULT_EXPANDED_GROUPS.management,
-    };
-  } catch {
-    // Ignore local preference read failures.
-  }
-  return DEFAULT_EXPANDED_GROUPS;
-}
-
 function isAdminProfile(profile: Profile | null): boolean {
   return String(profile?.role || '').toLowerCase() === 'admin';
 }
@@ -69,103 +40,49 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
   const isLogRoute = props.location === '/logs';
   const isAdmin = isAdminProfile(props.profile);
   const deviceManagementActive = props.location === DEVICE_MANAGEMENT_ROUTE || props.location === LEGACY_DEVICE_MANAGEMENT_ROUTE;
-  const [expandedGroups, setExpandedGroups] = useState<ExpandedGroups>(readExpandedGroups);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  function toggleGroup(group: NavGroup): void {
-    setExpandedGroups((current) => {
-      const next = { ...current, [group]: !current[group] };
-      try {
-        window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore local preference write failures.
-      }
-      return next;
-    });
-  }
+  // Close the account menu on navigation, outside click or Escape.
+  useEffect(() => setMenuOpen(false), [props.location]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
-  function renderSideLink(href: string, active: boolean, icon: ComponentChildren, label: string) {
-    return (
-      <Link href={href} className={`side-link ${active ? 'active' : ''}`}>
-        {icon}
-        <span>{label}</span>
-      </Link>
-    );
-  }
+  const tabs: Array<{ href: string; label: string; active: boolean }> = [
+    { href: '/vault', label: t('nav_vault_items'), active: props.location === '/vault' },
+    { href: '/vault/totp', label: t('txt_verification_code'), active: props.location === '/vault/totp' },
+    { href: '/sends', label: t('nav_sends'), active: props.location === '/sends' },
+    { href: '/generator', label: t('nav_generator'), active: props.location === '/generator' },
+    { href: '/security/password-health', label: t('nav_password_security'), active: props.location === '/security/password-health' },
+  ];
 
-  function renderSubLink(href: string, active: boolean, label: string) {
-    return (
-      <Link href={href} className={`side-sub-link ${active ? 'active' : ''}`}>
-        <span>{label}</span>
-      </Link>
-    );
-  }
-
-  function renderNavGroup(
-    group: NavGroup,
-    title: string,
-    icon: ComponentChildren,
-    children: ComponentChildren
-  ) {
-    const open = expandedGroups[group];
-    return (
-      <div className={`side-nav-group ${open ? 'open' : ''}`}>
-        <button
-          type="button"
-          className="side-group-trigger"
-          aria-expanded={open}
-          onClick={() => toggleGroup(group)}
-        >
-          {icon}
-          <span>{title}</span>
-          <ChevronDown size={15} className="side-group-chevron" />
-        </button>
-        <div className={`side-subnav ${open ? 'open' : ''}`}>
-          <div className="side-subnav-inner">
-            {children}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const groupedNav = (
-    <>
-      {renderSideLink('/vault', props.location === '/vault', <KeyRound size={16} />, t('nav_vault_items'))}
-      {renderSideLink('/sends', props.location === '/sends', <SendIcon size={16} />, t('nav_sends'))}
-      {renderNavGroup(
-        'tools',
-        t('nav_group_tools'),
-        <Sparkles size={16} />,
-        <>
-          {renderSubLink('/vault/totp', props.location === '/vault/totp', t('txt_verification_code'))}
-          {renderSubLink('/generator', props.location === '/generator', t('nav_generator'))}
-          {renderSubLink('/security/password-health', props.location === '/security/password-health', t('nav_password_security'))}
-          {renderSubLink(props.importRoute, props.isImportRoute, t('nav_import_export'))}
-        </>
-      )}
-      {renderNavGroup(
-        'settings',
-        t('txt_settings'),
-        <SettingsIcon size={16} />,
-        <>
-          {renderSubLink(props.settingsAccountRoute, props.location === props.settingsAccountRoute, t('nav_account_settings'))}
-          {renderSubLink(DEVICE_MANAGEMENT_ROUTE, deviceManagementActive, t('nav_device_management'))}
-          {renderSubLink('/settings/domain-rules', props.location === '/settings/domain-rules', t('nav_domain_rules'))}
-        </>
-      )}
-      {isAdmin &&
-        renderNavGroup(
-          'management',
-          t('nav_group_system_management'),
-          <ShieldUser size={16} />,
-          <>
-            {renderSubLink('/backup', props.location === '/backup', t('nav_backup_strategy'))}
-            {renderSubLink('/admin', props.location === '/admin', t('nav_admin_panel'))}
-            {renderSubLink('/logs', props.location === '/logs', t('nav_log_center'))}
-          </>
-        )}
-    </>
-  );
+  const menuLinks: Array<{ href: string; label: string; active: boolean }> = [
+    { href: props.settingsAccountRoute, label: t('nav_account_settings'), active: props.location === props.settingsAccountRoute },
+    { href: DEVICE_MANAGEMENT_ROUTE, label: t('nav_device_management'), active: deviceManagementActive },
+    { href: '/settings/domain-rules', label: t('nav_domain_rules'), active: isDomainRulesRoute },
+    { href: props.importRoute, label: t('nav_import_export'), active: props.isImportRoute },
+  ];
+  const adminLinks = isAdmin
+    ? [
+        { href: '/backup', label: t('nav_backup_strategy'), active: props.location === '/backup' },
+        { href: '/admin', label: t('nav_admin_panel'), active: props.location === '/admin' },
+        { href: '/logs', label: t('nav_log_center'), active: isLogRoute },
+      ]
+    : [];
+  const menuActive = [...menuLinks, ...adminLinks].some((link) => link.active);
 
   return (
     <div className="app-page">
@@ -176,16 +93,55 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
             <span className="brand-wordmark" role="img" aria-label="NodeWarden" />
             <span className="mobile-page-title">{props.currentPageTitle}</span>
           </div>
+          <nav className="top-nav" aria-label={t('txt_menu')}>
+            {tabs.map((tab) => (
+              <Link key={tab.href} href={tab.href} className={`top-nav-link ${tab.active ? 'active' : ''}`} aria-current={tab.active ? 'page' : undefined}>
+                {tab.label}
+              </Link>
+            ))}
+          </nav>
           <div className="topbar-actions">
             <NetworkStatusBadge />
-            <div className="user-chip">
-              <ShieldUser size={16} />
-              <span>{props.profile?.email}</span>
-            </div>
             <ThemeSwitch checked={props.darkMode} title={props.themeToggleTitle} onToggle={props.onToggleTheme} />
-            <button type="button" className="btn btn-secondary small" onClick={props.onLock}>
-              <Lock size={14} className="btn-icon" /> {t('txt_lock')}
+            <button type="button" className="btn btn-secondary small topbar-icon-btn" aria-label={t('txt_lock')} title={t('txt_lock')} onClick={props.onLock}>
+              <Lock size={15} className="btn-icon" />
             </button>
+            <div className="account-menu-wrap" ref={menuRef}>
+              <button
+                type="button"
+                className={`user-chip account-menu-trigger ${menuActive ? 'active' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                <ShieldUser size={16} />
+                <span>{props.profile?.email}</span>
+                <ChevronDown size={14} />
+              </button>
+              {menuOpen && (
+                <div className="account-menu" role="menu">
+                  {menuLinks.map((link) => (
+                    <Link key={link.href} href={link.href} role="menuitem" className={`account-menu-item ${link.active ? 'active' : ''}`}>
+                      {link.label}
+                    </Link>
+                  ))}
+                  {adminLinks.length > 0 && (
+                    <>
+                      <div className="account-menu-label">{t('nav_group_system_management')}</div>
+                      {adminLinks.map((link) => (
+                        <Link key={link.href} href={link.href} role="menuitem" className={`account-menu-item ${link.active ? 'active' : ''}`}>
+                          {link.label}
+                        </Link>
+                      ))}
+                    </>
+                  )}
+                  <div className="account-menu-sep" />
+                  <button type="button" role="menuitem" className="account-menu-item" onClick={props.onLogout}>
+                    <LogOut size={14} /> {t('txt_sign_out')}
+                  </button>
+                </div>
+              )}
+            </div>
             {props.showSidebarToggle && (
               <button
                 type="button"
@@ -203,25 +159,15 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
             <button type="button" className="btn btn-secondary small mobile-lock-btn" aria-label={t('txt_lock')} title={t('txt_lock')} onClick={props.onLock}>
               <Lock size={14} className="btn-icon" />
             </button>
-            <button type="button" className="btn btn-secondary small" onClick={props.onLogout}>
-              <LogOut size={14} className="btn-icon" /> {t('txt_sign_out')}
-            </button>
           </div>
         </header>
-
         <div className="app-main">
-          <aside className="app-side">
-            <div className="side-nav-main">
-              {groupedNav}
-            </div>
-          </aside>
           <main className="content">
             <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''}`}>
               <AppMainRoutes {...props.mainRoutesProps} />
             </div>
           </main>
         </div>
-
         <nav className="mobile-tabbar" aria-label={t('txt_menu')}>
           <Link href="/vault" className={`mobile-tab ${props.mobilePrimaryRoute === '/vault' ? 'active' : ''}`}>
             <KeyRound size={18} />

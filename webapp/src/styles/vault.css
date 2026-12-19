@@ -1295,3 +1295,183 @@ select.input.duplicate-mode-toolbar-select {
   display: inline;
   vertical-align: middle;
 }
+
+/* Graphite desktop vault: filter bar, full-width table, details and folders in drawers. */
+.list-cell {
+  @apply hidden;
+}
+
+@media (min-width: 1181px) {
+  .vault-grid.vault-grid-drawer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vault-grid-drawer .list-col {
+    max-width: none;
+  }
+
+  .vault-grid-drawer .list-toolbar-stack {
+    @apply mb-2 grid gap-2;
+  }
+
+  .vault-grid-drawer .list-head {
+    @apply mb-0;
+  }
+
+  .vault-grid-drawer .mobile-vault-filter-row {
+    @apply flex items-center gap-2;
+  }
+
+  .vault-grid-drawer .mobile-vault-filter-control {
+    flex: 0 0 190px;
+  }
+
+  .vault-grid-drawer .vault-folders-btn {
+    @apply h-[34px];
+    margin-inline-start: auto;
+  }
+
+  .vault-grid-drawer .list-panel {
+    @apply p-0;
+  }
+
+  .vault-grid-drawer .list-item {
+    @apply m-0 rounded-none border-0 border-b px-3 py-0;
+    box-sizing: border-box;
+    height: 53px;
+    min-height: 0;
+    background: transparent;
+    border-color: var(--line-soft);
+    box-shadow: none;
+  }
+
+  .vault-grid-drawer .list-item:hover {
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+    border-color: var(--line-soft);
+    box-shadow: none;
+  }
+
+  .vault-grid-drawer .list-item.active {
+    background: color-mix(in srgb, var(--primary) 10%, transparent);
+    border-color: var(--line-soft);
+  }
+
+  .vault-grid-drawer .row-main {
+    @apply flex min-w-0 flex-1 items-center gap-3;
+  }
+
+  .vault-grid-drawer .list-text {
+    @apply min-w-0 flex-1;
+  }
+
+  .vault-grid-drawer .list-cell {
+    @apply block truncate;
+    flex: 0 0 180px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: start;
+  }
+
+  .vault-grid-drawer .list-cell-date {
+    flex-basis: 110px;
+    text-align: end;
+  }
+
+  .vault-drawer-mask {
+    @apply pointer-events-none fixed inset-0 opacity-0;
+    z-index: 45;
+    background: color-mix(in srgb, #000 22%, transparent);
+    transition: opacity 200ms var(--ease-smooth);
+  }
+
+  .vault-drawer-mask.open {
+    @apply pointer-events-auto opacity-100;
+  }
+
+  .vault-grid-drawer .detail-col.vault-drawer,
+  .vault-grid-drawer .mobile-sidebar-sheet {
+    @apply fixed bottom-0 overflow-y-auto rounded-none border-0;
+    top: 0;
+    inset-inline-end: 0;
+    z-index: 50;
+    padding: 14px 16px 20px;
+    background: var(--bg-accent);
+    border-inline-start: 1px solid var(--line);
+    box-shadow: var(--shadow-xl);
+    visibility: hidden;
+    transform: translateX(100%);
+    transition:
+      transform 260ms var(--ease-out-expo),
+      visibility 260ms var(--ease-out-expo);
+  }
+
+  .vault-grid-drawer .detail-col.vault-drawer {
+    width: min(560px, 46vw);
+  }
+
+  .vault-grid-drawer .mobile-sidebar-sheet {
+    z-index: 55;
+    width: 340px;
+  }
+
+  [dir='rtl'] .vault-grid-drawer .detail-col.vault-drawer,
+  [dir='rtl'] .vault-grid-drawer .mobile-sidebar-sheet {
+    transform: translateX(-100%);
+  }
+
+  .vault-grid-drawer .detail-col.vault-drawer.open,
+  .vault-grid-drawer .mobile-sidebar-sheet.open {
+    visibility: visible;
+    transform: none;
+  }
+
+  .vault-drawer-head {
+    @apply mb-2 flex justify-end;
+  }
+
+  .vault-grid-drawer .mobile-sidebar-head {
+    @apply mb-2.5 flex items-center justify-between gap-2.5;
+  }
+
+  .vault-grid-drawer .mobile-sidebar-title {
+    @apply text-base font-semibold;
+    color: var(--text);
+  }
+
+  .vault-grid-drawer .mobile-sidebar-close {
+    @apply inline-grid h-[34px] w-[34px] cursor-pointer place-items-center rounded-md border p-0;
+    border-color: var(--line);
+    background: var(--panel);
+    color: var(--text);
+  }
+}
+
+.send-type-chips {
+  @apply flex flex-wrap gap-1.5;
+  margin-inline-end: auto;
+}
+
+.vault-grid-drawer .list-head > .search-input {
+  @apply h-[34px] w-auto min-w-0 flex-1;
+}
+
+.vault-grid-drawer .toolbar.actions {
+  @apply flex flex-wrap items-center gap-2;
+}
+
+.send-type-chip {
+  @apply h-[30px] cursor-pointer rounded-full border px-3 text-[13px];
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted-strong);
+}
+
+.send-type-chip:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.send-type-chip.active {
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--line));
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
