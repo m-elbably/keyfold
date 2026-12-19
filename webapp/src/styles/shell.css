@@ -9,11 +9,12 @@
 }
 
 .topbar {
-  @apply flex h-[58px] items-center justify-between border-b px-[18px] text-slate-900 transition;
+  @apply flex h-[58px] items-center justify-between border-b px-[18px] text-ink transition;
   border-color: var(--line-soft);
-  background: rgba(244, 248, 255, 0.78);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--panel);
+  /* Keeps the account menu above page content, which uses transforms. */
+  position: relative;
+  z-index: 30;
 }
 
 .brand {
@@ -30,7 +31,7 @@
 }
 
 .mobile-page-title {
-  @apply hidden min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[19px] font-extrabold leading-tight text-slate-900;
+  @apply hidden min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[19px] font-extrabold leading-tight text-ink;
   max-width: min(58vw, 240px);
 }
 
@@ -126,7 +127,7 @@
 }
 
 .theme-switch .moon svg {
-  fill: #5b86d6;
+  fill: var(--muted);
   @apply absolute h-4 w-4;
   top: 7px;
   left: 7px;
@@ -141,7 +142,7 @@
 }
 
 .theme-switch-input:focus + .theme-switch-slider {
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.22);
+  box-shadow: var(--shadow-glow);
 }
 
 .theme-switch-input:checked + .theme-switch-slider::before {
@@ -163,7 +164,7 @@
 }
 
 .topbar-actions .btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: none;
 }
 
 .user-chip {
@@ -462,4 +463,89 @@
 .auth-request-fingerprint-inline {
   color: var(--muted-strong);
   max-width: 260px;
+}
+
+.topbar-actions .topbar-icon-btn {
+  @apply w-[34px] justify-center px-0;
+}
+
+/* Graphite: primary navigation lives in the top bar on desktop. */
+.top-nav {
+  @apply flex min-w-0 flex-1 items-center gap-1 overflow-x-auto;
+  margin-inline-start: 20px;
+  scrollbar-width: none;
+}
+
+.top-nav-link {
+  @apply whitespace-nowrap rounded-md px-3 py-1.5 no-underline transition;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.top-nav-link:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
+}
+
+.top-nav-link.active {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text);
+}
+
+.account-menu-wrap {
+  @apply relative;
+}
+
+.account-menu-trigger {
+  @apply cursor-pointer;
+}
+
+.account-menu-trigger.active,
+.account-menu-trigger[aria-expanded='true'] {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.account-menu {
+  @apply absolute z-[60] grid gap-0.5 rounded-lg border p-1;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  min-width: 230px;
+  border-color: var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  animation: menu-in 160ms var(--ease-out-strong) both;
+}
+
+.account-menu-item {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2.5 py-2 text-start no-underline;
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+
+.account-menu-item:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.account-menu-item.active {
+  color: var(--primary);
+}
+
+.account-menu-label {
+  @apply px-2.5 pb-1 pt-2;
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+
+.account-menu-sep {
+  @apply my-1 h-px;
+  background: var(--line);
+}
+
+@media (max-width: 1180px) {
+  .top-nav,
+  .account-menu-wrap {
+    @apply hidden;
+  }
 }

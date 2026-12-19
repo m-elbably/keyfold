@@ -133,17 +133,36 @@ export default function SendsPage(props: SendsPageProps) {
   }, [autoCopyLink]);
 
   useEffect(() => {
-    if (!isMobileLayout) {
-      setMobilePanel('list');
-      setMobileSidebarOpen(false);
-      return;
-    }
     if (isEditing) {
       setMobilePanel('edit');
     } else if (!selectedId) {
       setMobilePanel('list');
     }
-  }, [isMobileLayout, isEditing, selectedId]);
+  }, [isEditing, selectedId]);
+
+  function closeDetailPanel(): void {
+    if (isEditing) {
+      setIsEditing(false);
+      setIsCreating(false);
+      setDraft(null);
+      setShowPassword(false);
+      setMobilePanel(selectedSend && !isCreating ? 'detail' : 'list');
+    } else {
+      setMobilePanel('list');
+    }
+  }
+
+  // Esc closes the send drawer (not while editing or when a dialog handles it).
+  useEffect(() => {
+    if (mobilePanel !== 'detail') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('.dialog-mask')) return;
+      setMobilePanel('list');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobilePanel]);
 
   const filteredSends = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -203,7 +222,7 @@ export default function SendsPage(props: SendsPageProps) {
       setIsCreating(false);
       setDraft(null);
       setShowPassword(false);
-      if (isMobileLayout) setMobilePanel('detail');
+      setMobilePanel('detail');
     } finally {
       setBusy(false);
     }
@@ -216,7 +235,7 @@ export default function SendsPage(props: SendsPageProps) {
       if (selectedId === send.id) setSelectedId(null);
       setIsEditing(false);
       setDraft(null);
-      if (isMobileLayout) setMobilePanel('list');
+      setMobilePanel('list');
     } finally {
       setBusy(false);
     }
@@ -248,7 +267,15 @@ export default function SendsPage(props: SendsPageProps) {
   }
 
   return (
-    <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
+    <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : 'vault-grid-drawer'}`}>
+      {!isMobileLayout && (
+        <div
+          className={`vault-drawer-mask ${mobilePanel !== 'list' ? 'open' : ''}`}
+          onClick={() => {
+            if (!isEditing) setMobilePanel('list');
+          }}
+        />
+      )}
       {isMobileLayout && (
         <div
           className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
@@ -258,15 +285,14 @@ export default function SendsPage(props: SendsPageProps) {
           }}
         />
       )}
-      <aside className={`sidebar ${isMobileLayout ? 'mobile-sidebar-sheet' : ''} ${isMobileLayout && mobileSidebarOpen ? 'open' : ''}`}>
-        {isMobileLayout && (
+      {isMobileLayout && (
+      <aside className={`sidebar mobile-sidebar-sheet ${mobileSidebarOpen ? 'open' : ''}`}>
           <div className="mobile-sidebar-head">
             <div className="mobile-sidebar-title">{t('txt_all_sends')}</div>
             <button type="button" className="mobile-sidebar-close" onClick={() => setMobileSidebarOpen(false)} aria-label={t('txt_close')}>
               <X size={16} />
             </button>
           </div>
-        )}
         <div className="sidebar-block">
           <div className="sidebar-title">{t('txt_all_sends')}</div>
           <button type="button" className={`tree-btn ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>
@@ -286,6 +312,7 @@ export default function SendsPage(props: SendsPageProps) {
           </button>
         </div>
       </aside>
+      )}
 
       <section className="list-col">
         <div className="list-head">
@@ -300,6 +327,21 @@ export default function SendsPage(props: SendsPageProps) {
           </button>
         </div>
         <div className="toolbar actions">
+          {!isMobileLayout && (
+            <div className="send-type-chips" role="group" aria-label={t('txt_type')}>
+              {([['all', t('txt_all_sends')], ['text', t('txt_text')], ['file', t('txt_file')]] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`send-type-chip ${typeFilter === value ? 'active' : ''}`}
+                  aria-pressed={typeFilter === value}
+                  onClick={() => setTypeFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           <button type="button" className="btn btn-danger small" disabled={!selectedCount || busy} onClick={() => void removeSelected()}>
             <Trash2 size={14} className="btn-icon" /> {t('txt_delete_selected')}
           </button>
@@ -333,7 +375,7 @@ export default function SendsPage(props: SendsPageProps) {
               setIsEditing(true);
               setDraft(buildDefaultDraft());
               setShowPassword(false);
-              if (isMobileLayout) setMobilePanel('edit');
+              setMobilePanel('edit');
               setMobileSidebarOpen(false);
             }}
           >
@@ -345,7 +387,7 @@ export default function SendsPage(props: SendsPageProps) {
           {filteredSends.map((send, index) => (
             <div
               key={send.id}
-              className={`list-item stagger-item stagger-delay-${Math.min(index, 10)} ${selectedId === send.id ? 'active' : ''}`}
+              className={`list-item stagger-item stagger-delay-${Math.min(index, 10)} ${selectedId === send.id && mobilePanel !== 'list' ? 'active' : ''}`}
               onClick={(event) => {
                 const target = event.target as HTMLElement;
                 if (target.closest('.row-check')) return;
@@ -353,7 +395,7 @@ export default function SendsPage(props: SendsPageProps) {
                 setIsEditing(false);
                 setIsCreating(false);
                 setDraft(null);
-                if (isMobileLayout) setMobilePanel('detail');
+                setMobilePanel('detail');
                 setMobileSidebarOpen(false);
               }}
             >
@@ -377,7 +419,7 @@ export default function SendsPage(props: SendsPageProps) {
                   setIsEditing(false);
                   setIsCreating(false);
                   setDraft(null);
-                  if (isMobileLayout) setMobilePanel('detail');
+                  setMobilePanel('detail');
                   setMobileSidebarOpen(false);
                 }}
               >
@@ -400,23 +442,23 @@ export default function SendsPage(props: SendsPageProps) {
         </div>
       </section>
 
-      <section className={`detail-col ${isMobileLayout ? 'mobile-detail-sheet' : ''} ${isMobileLayout && mobilePanel !== 'list' ? 'open' : ''}`}>
+      <section
+        className={`detail-col ${isMobileLayout ? 'mobile-detail-sheet' : 'vault-drawer'} ${mobilePanel !== 'list' ? 'open' : ''}`}
+        aria-hidden={mobilePanel === 'list'}
+      >
+        {!isMobileLayout && mobilePanel !== 'list' && (
+          <div className="vault-drawer-head">
+            <button type="button" className="btn btn-secondary small topbar-icon-btn" aria-label={t('txt_close')} title={t('txt_close')} onClick={closeDetailPanel}>
+              <X size={15} className="btn-icon" />
+            </button>
+          </div>
+        )}
         {isMobileLayout && mobilePanel !== 'list' && (
           <div className="mobile-panel-head">
             <button
               type="button"
               className="btn btn-secondary small mobile-panel-back"
-              onClick={() => {
-                if (isEditing) {
-                  setIsEditing(false);
-                  setIsCreating(false);
-                  setDraft(null);
-                  setShowPassword(false);
-                  setMobilePanel(selectedSend ? 'detail' : 'list');
-                } else {
-                  setMobilePanel('list');
-                }
-              }}
+              onClick={closeDetailPanel}
             >
               <ChevronLeft size={14} className="btn-icon" />
               {t('txt_back')}
@@ -524,7 +566,7 @@ export default function SendsPage(props: SendsPageProps) {
                   setIsCreating(false);
                   setDraft(null);
                   setShowPassword(false);
-                  if (isMobileLayout) setMobilePanel(selectedSend ? 'detail' : 'list');
+                  setMobilePanel(selectedSend && !isCreating ? 'detail' : 'list');
                 }}
               >
                 <X size={14} className="btn-icon" /> {t('txt_cancel')}
