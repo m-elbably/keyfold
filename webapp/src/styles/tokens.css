@@ -31,9 +31,10 @@
   --selected-bg: #e8edff;
   --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
-  --radius-2xl: 12px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
   --ease-out-strong: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-soft: cubic-bezier(0.24, 0.8, 0.32, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
@@ -56,14 +57,14 @@
 
   /* Typography Scale */
   --font-xs: 11px;
-  --font-sm: 14px;
-  --font-base: 15px;
-  --font-md: 16px;
-  --font-lg: 17px;
-  --font-xl: 19px;
-  --font-2xl: 21px;
-  --font-3xl: 25px;
-  --font-4xl: 29px;
+  --font-sm: 13px;
+  --font-base: 14px;
+  --font-md: 15px;
+  --font-lg: 16px;
+  --font-xl: 18px;
+  --font-2xl: 20px;
+  --font-3xl: 24px;
+  --font-4xl: 28px;
 
   /* Line Heights */
   --leading-tight: 1.25;
