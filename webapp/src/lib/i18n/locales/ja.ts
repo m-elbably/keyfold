@@ -1564,7 +1564,8 @@ const ja: Record<string, string> = {
   "txt_discard_changes": "変更を破棄しますか？",
   "txt_unsaved_changes_message": "このアイテムには保存されていない変更があります。続行すると失われます。",
   "txt_discard": "破棄",
-  "txt_keep_editing": "編集を続ける"
+  "txt_keep_editing": "編集を続ける",
+  "txt_select_a_send": "Send を選択"
 };
 
 export default ja;

@@ -1564,7 +1564,8 @@ const ar: Record<string, string> = {
   "txt_discard_changes": "تجاهل التغييرات؟",
   "txt_unsaved_changes_message": "يحتوي هذا العنصر على تغييرات غير محفوظة. ستُفقد إذا تابعت.",
   "txt_discard": "تجاهل",
-  "txt_keep_editing": "متابعة التحرير"
+  "txt_keep_editing": "متابعة التحرير",
+  "txt_select_a_send": "اختر Send"
 };
 
 export default ar;

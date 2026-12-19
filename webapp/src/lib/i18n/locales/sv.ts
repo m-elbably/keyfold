@@ -1488,7 +1488,8 @@ Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_discard_changes": "Ignorera ändringar?",
   "txt_unsaved_changes_message": "Objektet har osparade ändringar. De försvinner om du fortsätter.",
   "txt_discard": "Ignorera",
-  "txt_keep_editing": "Fortsätt redigera"
+  "txt_keep_editing": "Fortsätt redigera",
+  "txt_select_a_send": "Välj en Send"
 });
 
 export default sv;

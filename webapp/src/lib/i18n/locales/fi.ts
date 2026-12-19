@@ -1488,7 +1488,8 @@ Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_discard_changes": "Hylätäänkö muutokset?",
   "txt_unsaved_changes_message": "Kohteessa on tallentamattomia muutoksia. Ne menetetään, jos jatkat.",
   "txt_discard": "Hylkää",
-  "txt_keep_editing": "Jatka muokkausta"
+  "txt_keep_editing": "Jatka muokkausta",
+  "txt_select_a_send": "Valitse Send"
 });
 
 export default fi;

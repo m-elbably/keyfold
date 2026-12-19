@@ -1488,7 +1488,8 @@ Object.assign(fr, { "txt_password_security_show_all": "Tout afficher", "txt_pass
   "txt_discard_changes": "Abandonner les modifications ?",
   "txt_unsaved_changes_message": "Cet élément contient des modifications non enregistrées. Elles seront perdues si vous continuez.",
   "txt_discard": "Abandonner",
-  "txt_keep_editing": "Continuer la modification"
+  "txt_keep_editing": "Continuer la modification",
+  "txt_select_a_send": "Sélectionnez un Send"
 });
 
 export default fr;
