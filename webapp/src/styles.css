@@ -49,7 +49,6 @@
 .mobile-tab.active,
 .tree-btn.active,
 .list-item.active,
-.sort-menu-item.active,
 .backup-destination-item.active,
 .backup-interval-preset.active,
 .mobile-settings-link.active {
@@ -117,11 +116,7 @@
 :root[data-theme='dark'] .table tr,
 :root[data-theme='dark'] .list-item,
 :root[data-theme='dark'] .input,
-:root[data-theme='dark'] .search-input,
-:root[data-theme='dark'] .create-menu,
-:root[data-theme='dark'] .create-menu-item,
-:root[data-theme='dark'] .sort-menu,
-:root[data-theme='dark'] .sort-menu-item {
+:root[data-theme='dark'] .search-input {
   background: var(--panel);
   border-color: var(--line);
   color: var(--text);
@@ -153,8 +148,6 @@
 }
 
 :root[data-theme='dark'] .list-item:hover,
-:root[data-theme='dark'] .sort-menu-item:hover,
-:root[data-theme='dark'] .create-menu-item:hover,
 :root[data-theme='dark'] .mobile-settings-link:hover,
 :root[data-theme='dark'] .backup-destination-item:hover,
 :root[data-theme='dark'] .side-link:hover,
@@ -358,9 +351,7 @@ h4 {
   box-shadow: none;
 }
 
-
 .list-item.active,
-.sort-menu-item.active,
 .backup-destination-item.active,
 .backup-interval-preset.active,
 .mobile-settings-link.active {
@@ -370,9 +361,7 @@ h4 {
   box-shadow: none;
 }
 
-.nav-layout-menu,
-.sort-menu,
-.create-menu {
+.nav-layout-menu {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
@@ -590,7 +579,6 @@ h4 {
   filter: brightness(0.96);
 }
 
-
 .sidebar-block {
   margin-bottom: 8px;
   padding: 12px;
@@ -606,9 +594,6 @@ h4 {
   padding: 8px 10px;
 }
 
-.folder-delete-btn,
-.folder-sort-btn,
-.folder-add-btn,
 .search-clear-btn,
 .input-icon-btn,
 .eye-btn,
@@ -860,8 +845,6 @@ textarea {
 .mobile-settings-link,
 .backup-destination-item,
 .backup-browser-entry,
-.sort-menu-item,
-.create-menu-item,
 .nav-layout-option {
   font-size: var(--font-sm);
   font-weight: 600;
@@ -966,8 +949,6 @@ textarea {
 :root[data-theme='dark'] .list-item,
 :root[data-theme='dark'] .input,
 :root[data-theme='dark'] .search-input,
-:root[data-theme='dark'] .create-menu,
-:root[data-theme='dark'] .sort-menu,
 :root[data-theme='dark'] .nav-layout-menu {
   background: var(--panel);
   border-color: var(--line);
@@ -1221,8 +1202,6 @@ input[type='file'].input::file-selector-button {
 .input-icon-btn,
 .eye-btn,
 .search-clear-btn,
-.folder-delete-btn,
-.folder-sort-btn,
 .domain-rule-mini-btn,
 .domain-rule-icon-btn {
   border-radius: var(--radius-md);

@@ -326,8 +326,7 @@
     @apply min-h-[42px];
   }
 
-  .mobile-sidebar-sheet .sidebar-title,
-  .mobile-sidebar-sheet .sidebar-title-row {
+  .mobile-sidebar-sheet .sidebar-title {
     @apply mb-0 pb-1.5;
   }
 
@@ -337,10 +336,6 @@
 
   .mobile-sidebar-sheet .tree-btn.active {
     background: #eef4ff;
-  }
-
-  .mobile-sidebar-sheet .folder-delete-btn {
-    @apply h-[42px] w-7 rounded-lg;
   }
 
   .list-col {
@@ -371,12 +366,6 @@
     line-height: 34px;
   }
 
-  .mobile-vault-filter-row {
-    @apply grid min-w-0 gap-1.5;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .list-head .duplicate-mode-head-select {
     @apply h-[34px] min-w-0 w-auto max-w-full rounded-[10px];
   }
@@ -395,36 +384,6 @@
 
   .sort-trigger {
     @apply h-[34px] w-[34px] min-w-[34px] rounded-[10px];
-  }
-
-  .sort-trigger.sort-trigger-labeled {
-    @apply h-[34px] w-auto min-w-0 gap-1.5 px-3 text-[13px];
-  }
-
-  .sort-trigger.sort-trigger-labeled .btn-icon {
-    @apply me-0;
-  }
-
-  .desktop-create-menu-wrap {
-    display: none;
-  }
-
-  .duplicate-mode-head-menu .mobile-vault-filter-menu {
-    min-width: max(100%, 190px);
-  }
-
-  .list-head .mobile-duplicate-toolbar {
-    @apply flex min-w-0 items-center gap-1.5;
-    flex: none;
-  }
-
-  .list-head .mobile-duplicate-mode-select-wrap {
-    max-width: 130px;
-    flex-shrink: 0;
-  }
-
-  .list-head .mobile-duplicate-mode-select-wrap .mobile-vault-filter-trigger {
-    @apply w-full;
   }
 
   .toolbar.actions {
@@ -471,13 +430,6 @@
 
   .mobile-fab-trigger .btn-icon {
     @apply m-0 h-5 w-5;
-  }
-
-  .mobile-fab-wrap .create-menu {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-    top: auto;
-    bottom: calc(100% + 10px);
   }
 
   .list-panel {

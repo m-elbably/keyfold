@@ -1641,40 +1641,7 @@
   @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2;
 }
 
-.create-menu-wrap {
-  @apply relative;
-}
-
-.create-menu {
-  @apply absolute inset-s-0 z-20 w-[220px] overflow-hidden rounded-xl border;
-  top: calc(100% + 6px);
-  background: #fff;
-  border-color: var(--line);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
-  transform-origin: bottom left;
-  animation: menu-in 190ms var(--ease-out-strong) both;
-}
-
-.create-menu-item {
-  @apply flex w-full cursor-pointer items-center gap-2 border-0 px-3 py-[11px] text-start font-semibold;
-  border: none;
-  background: #fff;
-  transition:
-    background-color var(--dur-fast) var(--ease-smooth),
-    color var(--dur-fast) var(--ease-smooth),
-    transform var(--dur-fast) var(--ease-out-soft);
-}
-
-.create-menu-item:hover {
-  background: #f1f5f9;
-}
-
 /* The desktop trigger sits at the right edge of the toolbar, so open the menu leftwards. */
-.desktop-create-menu-wrap .create-menu {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-  transform-origin: top right;
-}
 
 .website-row {
   @apply mb-2 grid items-center gap-2 rounded-[18px] border p-1.5;
