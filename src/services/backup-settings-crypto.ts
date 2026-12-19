@@ -12,6 +12,8 @@ import type { Env, User } from '../types';
 // New admin-entered provider secrets, such as mail API keys, should use this
 // pattern or a deliberately documented replacement. Do not store provider
 // secrets as plain config JSON.
+// ponytail: HKDF salt from before the rename, kept as-is: changing it would need a
+// decrypt fallback for every stored credential and gains nothing visible.
 const RUNTIME_SALT = 'nodewarden.backup-settings.runtime.v2';
 const RUNTIME_INFO = 'runtime';
 const PORTABLE_ALGORITHM = 'RSA-OAEP';

@@ -5,6 +5,8 @@ import { handleCors, errorResponse } from './utils/response';
 import { LIMITS } from './config/limits';
 import { handleAuthenticatedRoute } from './router-authenticated';
 import { handlePublicRoute } from './router-public';
+import { BRAND, readBrandHeader } from '../shared/brand';
+import { ACTING_DEVICE_HEADER } from './utils/device';
 
 function jwtSecretUnsafeReason(env: Env): 'missing' | 'too_short' | null {
   const secret = (env.JWT_SECRET || '').trim();
@@ -26,7 +28,7 @@ function canServeWithUnsafeJwtSecret(path: string, method: string): boolean {
 }
 
 function isImportBypassRequest(request: Request, path: string, method: string): boolean {
-  if (request.headers.get('X-NodeWarden-Import') !== '1') return false;
+  if (readBrandHeader(request.headers, 'Import') !== '1') return false;
 
   if (method === 'POST') {
     if (path === '/api/ciphers/import') return true;
@@ -174,12 +176,12 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     }
     const { payload, user: currentUser } = verified;
 
+    // Acting-Device-Id is server-set only: drop any client-supplied copy, then set it from the token.
     const actingDeviceId = String(payload.did || '').trim();
-    if (actingDeviceId) {
-      const nextHeaders = new Headers(request.headers);
-      nextHeaders.set('X-NodeWarden-Acting-Device-Id', actingDeviceId);
-      request = new Request(request, { headers: nextHeaders });
-    }
+    const nextHeaders = new Headers(request.headers);
+    for (const slug of [BRAND.slug, ...BRAND.legacySlugs]) nextHeaders.delete(`X-${slug}-Acting-Device-Id`);
+    if (actingDeviceId) nextHeaders.set(ACTING_DEVICE_HEADER, actingDeviceId);
+    request = new Request(request, { headers: nextHeaders });
 
     const userId = payload.sub;
     if (currentUser.status !== 'active') {

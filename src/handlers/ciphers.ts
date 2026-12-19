@@ -28,6 +28,7 @@ import { parsePagination, encodeContinuationToken } from '../utils/pagination';
 import { readActingDeviceIdentifier } from '../utils/device';
 import { auditRequestMetadata, writeAuditEvent } from '../services/audit-events';
 import { readNullableFullUpdateField } from './cipher-full-update';
+import { readBrandHeader } from '../../shared/brand';
 
 // CONTRACT:
 // Cipher JSON is the highest-risk Bitwarden compatibility surface. Preserve
@@ -40,7 +41,7 @@ export interface CipherResponseOptions {
 }
 
 export function shouldPreserveRepairableCipherUris(request: Request): boolean {
-  return request.headers.get('X-NodeWarden-Web') === '1';
+  return readBrandHeader(request.headers, 'Web') === '1';
 }
 
 function cipherResponseOptionsForRequest(request: Request): CipherResponseOptions {
@@ -1472,7 +1473,7 @@ export async function handleBulkDeleteCiphers(request: Request, env: Env, userId
   return new Response(null, { status: 204 });
 }
 
-// PUT /api/ciphers/restore (POST retained for older NodeWarden clients)
+// PUT /api/ciphers/restore (POST retained for older web clients)
 export async function handleBulkRestoreCiphers(request: Request, env: Env, userId: string): Promise<Response> {
   const storage = new StorageService(env.DB);
 

@@ -13,6 +13,7 @@ interface VaultCoreCacheRecord {
   snapshot: VaultCoreSnapshot;
 }
 
+// ponytail: pre-rename name kept on purpose; renaming would drop every offline vault cache.
 const DB_NAME = 'nodewarden-web-cache';
 const DB_VERSION = 1;
 const VAULT_CORE_STORE = 'vault-core';

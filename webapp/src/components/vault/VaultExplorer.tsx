@@ -101,7 +101,7 @@ interface MenuEntry {
 }
 
 const DRAG_TYPE = 'application/x-vault-explorer';
-const COLLAPSED_STORAGE_KEY = 'nodewarden.explorer.collapsed.v1';
+const COLLAPSED_STORAGE_KEY = 'keyfold.explorer.collapsed.v1';
 
 function folderPath(folder: Folder): string {
   return folder.decName || folder.name || folder.id;

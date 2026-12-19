@@ -143,8 +143,8 @@ export default function VaultPage(props: VaultPageProps) {
     const onQuickAdd = () => {
       startCreate(1);
     };
-    window.addEventListener('nodewarden:add-item', onQuickAdd);
-    return () => window.removeEventListener('nodewarden:add-item', onQuickAdd);
+    window.addEventListener('keyfold:add-item', onQuickAdd);
+    return () => window.removeEventListener('keyfold:add-item', onQuickAdd);
   }, []);
 
   useEffect(() => {

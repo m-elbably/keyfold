@@ -138,7 +138,7 @@ function normalizeRoutePath(path: string): string {
   const normalized = pathOnly.startsWith('/') ? pathOnly : `/${pathOnly}`;
   return normalized.length > 1 ? normalized.replace(/\/+$/, '') : '/';
 }
-const THEME_STORAGE_KEY = 'nodewarden.theme.preference.v1';
+const THEME_STORAGE_KEY = 'keyfold.theme.preference.v1';
 const SIGNALR_RECORD_SEPARATOR = String.fromCharCode(0x1e);
 const SIGNALR_UPDATE_TYPE_SYNC_CIPHER_UPDATE = 0;
 const SIGNALR_UPDATE_TYPE_SYNC_CIPHER_CREATE = 1;
@@ -163,8 +163,8 @@ type ThemePreference = 'system' | 'light' | 'dark';
 type LockTimeoutMinutes = 0 | 1 | 5 | 15 | 30;
 type SessionTimeoutAction = 'lock' | 'logout';
 
-const LOCK_TIMEOUT_STORAGE_KEY = 'nodewarden.lock.timeout-minutes.v1';
-const SESSION_TIMEOUT_ACTION_STORAGE_KEY = 'nodewarden.session.timeout-action.v1';
+const LOCK_TIMEOUT_STORAGE_KEY = 'keyfold.lock.timeout-minutes.v1';
+const SESSION_TIMEOUT_ACTION_STORAGE_KEY = 'keyfold.session.timeout-action.v1';
 const LOCK_TIMEOUT_VALUES = new Set<LockTimeoutMinutes>([0, 1, 5, 15, 30]);
 function readThemePreference(): ThemePreference {
   if (typeof window === 'undefined') return 'system';
@@ -445,7 +445,7 @@ export default function App() {
   const importAuthedFetch = useMemo(
     () => async (input: string, init?: RequestInit) => {
       const headers = new Headers(init?.headers || {});
-      headers.set('X-NodeWarden-Import', '1');
+      headers.set('X-Keyfold-Import', '1');
       return authedFetch(input, { ...init, headers });
     },
     [authedFetch]

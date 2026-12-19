@@ -1,5 +1,6 @@
 import { JWTPayload } from '../types';
 import { LIMITS } from '../config/limits';
+import { BRAND } from '../../shared/brand';
 
 // All HS256 tokens share JWT_SECRET, so every token carries a `typ` claim and
 // every verifier requires its own type. A token minted for one purpose can
@@ -89,7 +90,7 @@ export async function createJWT(
     amr: ['Application'], // authentication methods reference - required by mobile client
     iat: now,
     exp: now + expiresIn,
-    iss: 'nodewarden',
+    iss: BRAND.slug,
     premium: true,
     typ: 'access',
   };
