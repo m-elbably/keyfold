@@ -1,15 +1,20 @@
 import { JWTPayload } from '../types';
 import { LIMITS } from '../config/limits';
 
-const hmacKeyCache = new Map<string, Promise<CryptoKey>>();
+// All HS256 tokens share JWT_SECRET, so every token carries a `typ` claim and
+// every verifier requires its own type. A token minted for one purpose can
+// never be replayed as another.
+type TokenType = 'access' | 'file_download' | 'attachment_upload' | 'send_file_download' | 'send_file_upload' | 'send_access';
 
-// Base64 URL encode
+const hmacKeyCache = new Map<string, Promise<CryptoKey>>();
+const encoder = new TextEncoder();
+const HEADER_B64 = base64UrlEncode(encoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
+
 function base64UrlEncode(data: Uint8Array): string {
   const base64 = btoa(String.fromCharCode(...data));
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// Base64 URL decode
 function base64UrlDecode(str: string): Uint8Array {
   str = str.replace(/-/g, '+').replace(/_/g, '/');
   while (str.length % 4) str += '=';
@@ -22,78 +27,77 @@ function base64UrlDecode(str: string): Uint8Array {
 }
 
 function getHmacKey(secret: string): Promise<CryptoKey> {
-  const cacheKey = secret;
-  let cached = hmacKeyCache.get(cacheKey);
+  let cached = hmacKeyCache.get(secret);
   if (cached) return cached;
-
-  const encoder = new TextEncoder();
-  cached = crypto.subtle.importKey(
-    'raw',
-    encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign', 'verify']
-  );
-  hmacKeyCache.set(cacheKey, cached);
+  cached = crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  hmacKeyCache.set(secret, cached);
   return cached;
 }
 
-// Create JWT
-export async function createJWT(payload: Omit<JWTPayload, 'iat' | 'exp' | 'iss' | 'premium' | 'email_verified' | 'amr'>, secret: string, expiresIn: number = LIMITS.auth.accessTokenTtlSeconds): Promise<string> {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  
+function nowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+async function signToken(payload: object, secret: string): Promise<string> {
+  const data = `${HEADER_B64}.${base64UrlEncode(encoder.encode(JSON.stringify(payload)))}`;
+  const signature = await crypto.subtle.sign('HMAC', await getHmacKey(secret), encoder.encode(data));
+  return `${data}.${base64UrlEncode(new Uint8Array(signature))}`;
+}
+
+// Returns the payload only when the signature is valid, the token is unexpired
+// and its `typ` matches. `required` lists claims that must be non-empty.
+async function verifyToken<T extends { exp: number }>(
+  token: string,
+  secret: string,
+  typ: TokenType,
+  required: string[]
+): Promise<T | null> {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [headerB64, payloadB64, signatureB64] = parts;
+    const valid = await crypto.subtle.verify(
+      'HMAC',
+      await getHmacKey(secret),
+      base64UrlDecode(signatureB64),
+      encoder.encode(`${headerB64}.${payloadB64}`)
+    );
+    if (!valid) return null;
+
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
+    if (!payload || typeof payload !== 'object') return null;
+    if (payload.typ !== typ) return null;
+    if (typeof payload.exp !== 'number' || payload.exp < nowSeconds()) return null;
+    for (const claim of required) {
+      if (typeof payload[claim] !== 'string' || !payload[claim]) return null;
+    }
+    return payload as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function createJWT(
+  payload: Omit<JWTPayload, 'iat' | 'exp' | 'iss' | 'premium' | 'email_verified' | 'amr' | 'typ'>,
+  secret: string,
+  expiresIn: number = LIMITS.auth.accessTokenTtlSeconds
+): Promise<string> {
+  const now = nowSeconds();
   const fullPayload: JWTPayload = {
     ...payload,
-    email_verified: true,  // required by mobile client
-    amr: ['Application'],  // authentication methods reference - required by mobile client
+    email_verified: true, // required by mobile client
+    amr: ['Application'], // authentication methods reference - required by mobile client
     iat: now,
     exp: now + expiresIn,
     iss: 'nodewarden',
     premium: true,
+    typ: 'access',
   };
-
-  const encoder = new TextEncoder();
-  const headerB64 = base64UrlEncode(encoder.encode(JSON.stringify(header)));
-  const payloadB64 = base64UrlEncode(encoder.encode(JSON.stringify(fullPayload)));
-  
-  const data = `${headerB64}.${payloadB64}`;
-  
-  const key = await getHmacKey(secret);
-  
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  
-  return `${data}.${signatureB64}`;
+  return signToken(fullPayload, secret);
 }
 
-// Verify JWT
-export async function verifyJWT(token: string, secret: string): Promise<JWTPayload | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    const [headerB64, payloadB64, signatureB64] = parts;
-    const encoder = new TextEncoder();
-    
-    const key = await getHmacKey(secret);
-    
-    const data = `${headerB64}.${payloadB64}`;
-    const signature = base64UrlDecode(signatureB64);
-    
-    const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-    if (!valid) return null;
-
-    const payload: JWTPayload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
-    
-    // Check expiration
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
-
-    return payload;
-  } catch {
-    return null;
-  }
+export function verifyJWT(token: string, secret: string): Promise<JWTPayload | null> {
+  return verifyToken<JWTPayload>(token, secret, 'access', ['sub', 'sstamp']);
 }
 
 // Create refresh token (simple random string)
@@ -103,7 +107,6 @@ export function createRefreshToken(): string {
   return base64UrlEncode(bytes);
 }
 
-// File download token payload
 export interface FileDownloadClaims {
   cipherId: string;
   attachmentId: string;
@@ -116,123 +119,6 @@ export interface AttachmentUploadClaims {
   cipherId: string;
   attachmentId: string;
   exp: number;
-}
-
-// Create file download token (short-lived, 5 minutes)
-export async function createFileDownloadToken(
-  cipherId: string,
-  attachmentId: string,
-  secret: string
-): Promise<string> {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  
-  const payload: FileDownloadClaims = {
-    cipherId,
-    attachmentId,
-    jti: createRefreshToken(),
-    exp: now + LIMITS.auth.fileDownloadTokenTtlSeconds, // 5 minutes
-  };
-
-  const encoder = new TextEncoder();
-  const headerB64 = base64UrlEncode(encoder.encode(JSON.stringify(header)));
-  const payloadB64 = base64UrlEncode(encoder.encode(JSON.stringify(payload)));
-  
-  const data = `${headerB64}.${payloadB64}`;
-  
-  const key = await getHmacKey(secret);
-  
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  
-  return `${data}.${signatureB64}`;
-}
-
-// Verify file download token
-export async function verifyFileDownloadToken(
-  token: string,
-  secret: string
-): Promise<FileDownloadClaims | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    const [headerB64, payloadB64, signatureB64] = parts;
-    const encoder = new TextEncoder();
-    
-    const key = await getHmacKey(secret);
-    
-    const data = `${headerB64}.${payloadB64}`;
-    const signature = base64UrlDecode(signatureB64);
-    
-    const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-    if (!valid) return null;
-
-    const payload: FileDownloadClaims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
-    
-    // Check expiration
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
-
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
-export async function createAttachmentUploadToken(
-  userId: string,
-  cipherId: string,
-  attachmentId: string,
-  secret: string
-): Promise<string> {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  const payload: AttachmentUploadClaims = {
-    userId,
-    cipherId,
-    attachmentId,
-    exp: now + LIMITS.auth.fileDownloadTokenTtlSeconds,
-  };
-
-  const encoder = new TextEncoder();
-  const headerB64 = base64UrlEncode(encoder.encode(JSON.stringify(header)));
-  const payloadB64 = base64UrlEncode(encoder.encode(JSON.stringify(payload)));
-  const data = `${headerB64}.${payloadB64}`;
-
-  const key = await getHmacKey(secret);
-
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  return `${data}.${signatureB64}`;
-}
-
-export async function verifyAttachmentUploadToken(
-  token: string,
-  secret: string
-): Promise<AttachmentUploadClaims | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    const [headerB64, payloadB64, signatureB64] = parts;
-    const encoder = new TextEncoder();
-
-    const key = await getHmacKey(secret);
-
-    const data = `${headerB64}.${payloadB64}`;
-    const signature = base64UrlDecode(signatureB64);
-    const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-    if (!valid) return null;
-
-    const payload: AttachmentUploadClaims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
-    if (!payload.userId || !payload.cipherId || !payload.attachmentId) return null;
-    return payload;
-  } catch {
-    return null;
-  }
 }
 
 export interface SendFileDownloadClaims {
@@ -249,124 +135,6 @@ export interface SendFileUploadClaims {
   exp: number;
 }
 
-export async function createSendFileDownloadToken(
-  sendId: string,
-  fileId: string,
-  secret: string
-): Promise<string> {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  const payload: SendFileDownloadClaims = {
-    sendId,
-    fileId,
-    jti: createRefreshToken(),
-    exp: now + LIMITS.auth.fileDownloadTokenTtlSeconds,
-  };
-
-  const encoder = new TextEncoder();
-  const headerB64 = base64UrlEncode(encoder.encode(JSON.stringify(header)));
-  const payloadB64 = base64UrlEncode(encoder.encode(JSON.stringify(payload)));
-  const data = `${headerB64}.${payloadB64}`;
-
-  const key = await getHmacKey(secret);
-
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  return `${data}.${signatureB64}`;
-}
-
-export async function verifySendFileDownloadToken(
-  token: string,
-  secret: string
-): Promise<SendFileDownloadClaims | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    const [headerB64, payloadB64, signatureB64] = parts;
-    const encoder = new TextEncoder();
-
-    const key = await getHmacKey(secret);
-
-    const data = `${headerB64}.${payloadB64}`;
-    const signature = base64UrlDecode(signatureB64);
-    const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-    if (!valid) return null;
-
-    const payload: SendFileDownloadClaims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
-    if (
-      typeof payload.sendId !== 'string' ||
-      typeof payload.fileId !== 'string' ||
-      typeof payload.jti !== 'string' ||
-      !payload.jti ||
-      typeof payload.exp !== 'number'
-    ) {
-      return null;
-    }
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
-
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
-export async function createSendFileUploadToken(
-  userId: string,
-  sendId: string,
-  fileId: string,
-  secret: string
-): Promise<string> {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  const payload: SendFileUploadClaims = {
-    userId,
-    sendId,
-    fileId,
-    exp: now + LIMITS.auth.fileDownloadTokenTtlSeconds,
-  };
-
-  const encoder = new TextEncoder();
-  const headerB64 = base64UrlEncode(encoder.encode(JSON.stringify(header)));
-  const payloadB64 = base64UrlEncode(encoder.encode(JSON.stringify(payload)));
-  const data = `${headerB64}.${payloadB64}`;
-
-  const key = await getHmacKey(secret);
-
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  return `${data}.${signatureB64}`;
-}
-
-export async function verifySendFileUploadToken(
-  token: string,
-  secret: string
-): Promise<SendFileUploadClaims | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    const [headerB64, payloadB64, signatureB64] = parts;
-    const encoder = new TextEncoder();
-
-    const key = await getHmacKey(secret);
-
-    const data = `${headerB64}.${payloadB64}`;
-    const signature = base64UrlDecode(signatureB64);
-    const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-    if (!valid) return null;
-
-    const payload: SendFileUploadClaims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
-    if (!payload.userId || !payload.sendId || !payload.fileId) return null;
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
 export interface SendAccessTokenClaims {
   sub: string; // send id
   typ: 'send_access';
@@ -374,49 +142,46 @@ export interface SendAccessTokenClaims {
   exp: number;
 }
 
-export async function createSendAccessToken(sendId: string, secret: string): Promise<string> {
-  const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
-  const payload: SendAccessTokenClaims = {
-    sub: sendId,
-    typ: 'send_access',
-    iat: now,
-    exp: now + LIMITS.auth.sendAccessTokenTtlSeconds,
-  };
+const fileTokenExp = () => nowSeconds() + LIMITS.auth.fileDownloadTokenTtlSeconds;
 
-  const encoder = new TextEncoder();
-  const headerB64 = base64UrlEncode(encoder.encode(JSON.stringify(header)));
-  const payloadB64 = base64UrlEncode(encoder.encode(JSON.stringify(payload)));
-  const data = `${headerB64}.${payloadB64}`;
-
-  const key = await getHmacKey(secret);
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(data));
-  const signatureB64 = base64UrlEncode(new Uint8Array(signature));
-  return `${data}.${signatureB64}`;
+export function createFileDownloadToken(cipherId: string, attachmentId: string, secret: string): Promise<string> {
+  return signToken({ typ: 'file_download', cipherId, attachmentId, jti: createRefreshToken(), exp: fileTokenExp() }, secret);
 }
 
-export async function verifySendAccessToken(token: string, secret: string): Promise<SendAccessTokenClaims | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
+export function verifyFileDownloadToken(token: string, secret: string): Promise<FileDownloadClaims | null> {
+  return verifyToken(token, secret, 'file_download', ['cipherId', 'attachmentId', 'jti']);
+}
 
-    const [headerB64, payloadB64, signatureB64] = parts;
-    const encoder = new TextEncoder();
+export function createAttachmentUploadToken(userId: string, cipherId: string, attachmentId: string, secret: string): Promise<string> {
+  return signToken({ typ: 'attachment_upload', userId, cipherId, attachmentId, exp: fileTokenExp() }, secret);
+}
 
-    const key = await getHmacKey(secret);
+export function verifyAttachmentUploadToken(token: string, secret: string): Promise<AttachmentUploadClaims | null> {
+  return verifyToken(token, secret, 'attachment_upload', ['userId', 'cipherId', 'attachmentId']);
+}
 
-    const data = `${headerB64}.${payloadB64}`;
-    const signature = base64UrlDecode(signatureB64);
-    const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(data));
-    if (!valid) return null;
+export function createSendFileDownloadToken(sendId: string, fileId: string, secret: string): Promise<string> {
+  return signToken({ typ: 'send_file_download', sendId, fileId, jti: createRefreshToken(), exp: fileTokenExp() }, secret);
+}
 
-    const payload: SendAccessTokenClaims = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64)));
-    const now = Math.floor(Date.now() / 1000);
-    if (payload.exp < now) return null;
-    if (payload.typ !== 'send_access') return null;
-    if (!payload.sub) return null;
-    return payload;
-  } catch {
-    return null;
-  }
+export function verifySendFileDownloadToken(token: string, secret: string): Promise<SendFileDownloadClaims | null> {
+  return verifyToken(token, secret, 'send_file_download', ['sendId', 'fileId', 'jti']);
+}
+
+export function createSendFileUploadToken(userId: string, sendId: string, fileId: string, secret: string): Promise<string> {
+  return signToken({ typ: 'send_file_upload', userId, sendId, fileId, exp: fileTokenExp() }, secret);
+}
+
+export function verifySendFileUploadToken(token: string, secret: string): Promise<SendFileUploadClaims | null> {
+  return verifyToken(token, secret, 'send_file_upload', ['userId', 'sendId', 'fileId']);
+}
+
+export function createSendAccessToken(sendId: string, secret: string): Promise<string> {
+  const now = nowSeconds();
+  const payload: SendAccessTokenClaims = { sub: sendId, typ: 'send_access', iat: now, exp: now + LIMITS.auth.sendAccessTokenTtlSeconds };
+  return signToken(payload, secret);
+}
+
+export function verifySendAccessToken(token: string, secret: string): Promise<SendAccessTokenClaims | null> {
+  return verifyToken(token, secret, 'send_access', ['sub']);
 }

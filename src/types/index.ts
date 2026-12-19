@@ -485,6 +485,7 @@ export interface JWTPayload {
   exp: number;
   iss: string;
   premium: boolean;
+  typ: 'access';    // token purpose; verifiers reject any other type
 }
 
 // UserDecryptionOptions types for mobile client compatibility

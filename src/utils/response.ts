@@ -7,7 +7,20 @@ import {
   normalizeOrigin,
 } from './origins';
 
-const CORS_METHODS = 'GET, POST, PUT, DELETE, PATCH, OPTIONS';
+const APP_HTML_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' https://api.pwnedpasswords.com",
+  "font-src 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const CORS_METHODS ='GET, POST, PUT, DELETE, PATCH, OPTIONS';
 const DEFAULT_CORS_HEADERS = [
   'Content-Type',
   'Authorization',
@@ -106,7 +119,18 @@ export function applyCors(
   // Security headers applied to every response.
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  const isWebAuthnFrameConnector = new URL(request.url).pathname === '/webauthn-connector.html';
+  const requestUrl = new URL(request.url);
+  if (requestUrl.protocol === 'https:') {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  const isWebAuthnFrameConnector = requestUrl.pathname === '/webauthn-connector.html';
+  // The SPA shell gets its full policy as a header (meta CSP cannot carry
+  // frame-ancestors). WebAuthn connector pages ship their own policies.
+  const isAppHtml = !requestUrl.pathname.startsWith('/webauthn-')
+    && String(headers.get('Content-Type') || '').toLowerCase().includes('text/html');
+  if (isAppHtml && !headers.has('Content-Security-Policy')) {
+    headers.set('Content-Security-Policy', APP_HTML_CSP);
+  }
   if (isWebAuthnFrameConnector) {
     // Official desktop and browser clients render this exact endpoint inside a
     // 40px cross-origin iframe. The connector validates its parent before any
