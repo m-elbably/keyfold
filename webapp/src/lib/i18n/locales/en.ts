@@ -1509,7 +1509,7 @@ const en: Record<string, string> = {
   "txt_auth_request_missing_public_key": "Device login request is missing a public key",
   "txt_ip_address": "IP address",
   "txt_create_subfolder": "Create subfolder",
-  "txt_nested_folder_help": "Use / to nest folders, e.g. Work/Email. Create the parent folder first. Renaming a folder does not rename its subfolders.",
+  "txt_nested_folder_help": "Use / to nest folders, e.g. Work/Email. Create the parent folder first. Renaming a folder also renames its subfolders.",
 };
 
 Object.assign(en, {
@@ -1544,7 +1544,11 @@ Object.assign(en, {
   "txt_open_vault": "Open vault",
   "txt_check_password_breach": "Check breach",
   "txt_password_not_found_in_breaches": "Not found in the breach database",
-  "txt_password_security_check_failed": "The breach check could not be completed."
+  "txt_password_security_check_failed": "The breach check could not be completed.",
+  "txt_delete_folder_with_subfolders": "Delete folder \"{name}\" and its {count} subfolders? Items inside will move to No Folder.",
+  "txt_import_env": "Import .env",
+  "txt_copy_as_env": "Copy as .env",
+  "txt_paste_env_content": "Paste the contents of a .env file. Each KEY=VALUE becomes a hidden field; existing fields with the same name are updated."
 });
 
 export default en;

@@ -1,11 +1,13 @@
 import type { RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
-import { ArrowDown, ArrowUp, CheckCheck, Download, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, CheckCheck, Download, FileCode2, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
+import { parseDotenv } from '@/lib/dotenv';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
+import { folderPickerOptions } from '@/lib/folder-tree';
 import { t } from '@/lib/i18n';
 import { cardBrand } from '@/lib/import-format-shared';
 import {
@@ -138,6 +140,18 @@ export default function VaultEditor(props: VaultEditorProps) {
     ? [...CARD_BRAND_OPTIONS, normalizedDraftCardBrand]
     : CARD_BRAND_OPTIONS;
   const totpQrVideoRef = useRef<HTMLVideoElement | null>(null);
+  // null = dialog closed. Imported pairs become hidden fields; an existing label is updated, not duplicated.
+  const [envImportText, setEnvImportText] = useState<string | null>(null);
+  function importEnv(): void {
+    const fields = [...props.draft.customFields];
+    for (const { key, value } of parseDotenv(envImportText || '')) {
+      const existing = fields.findIndex((field) => field.type !== 3 && field.label === key);
+      if (existing >= 0) fields[existing] = { ...fields[existing], value };
+      else fields.push({ type: 1, label: key, value });
+    }
+    props.onUpdateDraftCustomFields(fields);
+    setEnvImportText(null);
+  }
   const totpQrFileRef = useRef<HTMLInputElement | null>(null);
   const totpQrStreamRef = useRef<MediaStream | null>(null);
   const totpQrFrameRef = useRef<number | null>(null);
@@ -377,10 +391,8 @@ export default function VaultEditor(props: VaultEditorProps) {
             <span>{t('txt_folder')}</span>
             <select className="input" value={props.draft.folderId} onInput={(e) => props.onUpdateDraft({ folderId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">{t('txt_no_folder')}</option>
-              {props.folders.map((folder) => (
-                <option key={folder.id} value={folder.id}>
-                  {folder.decName || folder.name || folder.id}
-                </option>
+              {folderPickerOptions(props.folders).map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
               ))}
             </select>
           </label>
@@ -746,10 +758,35 @@ export default function VaultEditor(props: VaultEditorProps) {
         </label>
         <div className="section-head">
           <h4>{t('txt_custom_fields')}</h4>
-          <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
-            <Plus size={14} className="btn-icon" /> {t('txt_add_field')}
-          </button>
+          <div className="actions">
+            <button type="button" className="btn btn-secondary small" onClick={() => setEnvImportText('')}>
+              <FileCode2 size={14} className="btn-icon" /> {t('txt_import_env')}
+            </button>
+            <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
+              <Plus size={14} className="btn-icon" /> {t('txt_add_field')}
+            </button>
+          </div>
         </div>
+        <ConfirmDialog
+          open={envImportText !== null}
+          title={t('txt_import_env')}
+          message={t('txt_paste_env_content')}
+          confirmText={t('txt_import')}
+          cancelText={t('txt_cancel')}
+          showIcon={false}
+          confirmDisabled={!envImportText?.trim()}
+          onConfirm={importEnv}
+          onCancel={() => setEnvImportText(null)}
+        >
+          <textarea
+            className="input textarea env-import-textarea"
+            spellcheck={false}
+            autoComplete="off"
+            placeholder={'API_KEY=...\nDATABASE_URL="postgres://..."'}
+            value={envImportText || ''}
+            onInput={(e) => setEnvImportText((e.currentTarget as HTMLTextAreaElement).value)}
+          />
+        </ConfirmDialog>
         {props.draft.customFields
           .map((field, originalIndex) => ({ field, originalIndex }))
           .filter((entry) => entry.field.type !== 3)

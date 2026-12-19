@@ -1375,9 +1375,12 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       state.setFolders((prev) => [{ id: createDemoId('folder'), name: trimmed, decName: trimmed, creationDate: new Date().toISOString(), revisionDate: new Date().toISOString() }, ...prev]);
       notify('success', t('txt_folder_created'));
     },
-    onRenameFolder: async (folderId, name) => {
-      const trimmed = name.trim();
-      state.setFolders((prev) => prev.map((folder) => (folder.id === folderId ? { ...folder, name: trimmed, decName: trimmed, revisionDate: new Date().toISOString() } : folder)));
+    onRenameFolder: async (folderId, name, children = []) => {
+      const names = new Map([[folderId, name.trim()], ...children.map((child) => [child.id, child.name] as const)]);
+      state.setFolders((prev) => prev.map((folder) => {
+        const next = names.get(folder.id);
+        return next === undefined ? folder : { ...folder, name: next, decName: next, revisionDate: new Date().toISOString() };
+      }));
       notify('success', t('txt_folder_updated'));
     },
     onDeleteFolder: async (folderId) => {

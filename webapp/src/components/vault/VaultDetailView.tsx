@@ -1,12 +1,13 @@
 import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { AlertTriangle, Archive, Clipboard, Download, Eye, EyeOff, ExternalLink, Folder, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Trash2, X } from 'lucide-preact';
+import { AlertTriangle, Archive, Clipboard, Download, Eye, EyeOff, ExternalLink, FileCode2, Folder, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Trash2, X } from 'lucide-preact';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
 import { looksLikeCipherString } from '@/lib/app-support';
 import type { TotpCodeResult } from '@/lib/crypto';
 import { checkPasswordLeaked, type PasswordBreachResult } from '@/lib/password-security';
 import type { Cipher } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { toDotenv } from '@/lib/dotenv';
 import {
   CardBrandIcon,
   TOTP_RING_CIRCUMFERENCE,
@@ -440,7 +441,21 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
           {(props.selectedCipher.fields || []).some((x) => parseFieldType(x.type) !== 3) && (
             <div className="card">
-              <h4>{t('txt_custom_fields')}</h4>
+              <div className="section-head">
+                <h4>{t('txt_custom_fields')}</h4>
+                <button
+                  type="button"
+                  className="btn btn-secondary small"
+                  onClick={() => copyToClipboard(toDotenv(
+                    (props.selectedCipher!.fields || [])
+                      .filter((field) => [0, 1].includes(parseFieldType(field.type)) && field.decName)
+                      // Labels are free text; make them valid env names.
+                      .map((field) => ({ key: field.decName!.trim().replace(/[^A-Za-z0-9_]/g, '_'), value: field.decValue || '' }))
+                  ))}
+                >
+                  <FileCode2 size={14} className="btn-icon" /> {t('txt_copy_as_env')}
+                </button>
+              </div>
               {(props.selectedCipher.fields || [])
                 .filter((x) => parseFieldType(x.type) !== 3)
                 .map((field, index) => {

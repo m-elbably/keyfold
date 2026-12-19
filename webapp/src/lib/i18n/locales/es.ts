@@ -1456,7 +1456,7 @@ const es: Record<string, string> = {
   "txt_auth_request_denied": "Inicio de sesión con dispositivo denegado",
   "txt_auth_request_missing_public_key": "La solicitud de inicio de sesión con dispositivo no incluye una clave pública",
   "txt_create_subfolder": "Crear subcarpeta",
-  "txt_nested_folder_help": "Use / para anidar carpetas, p. ej. Trabajo/Correo. Cree primero la carpeta principal. Cambiar el nombre de una carpeta no cambia el de sus subcarpetas.",
+  "txt_nested_folder_help": "Use / para anidar carpetas, p. ej. Trabajo/Correo. Cree primero la carpeta principal. Al cambiar el nombre de una carpeta también cambian sus subcarpetas.",
 };
 
 Object.assign(es, {
@@ -1465,6 +1465,11 @@ Object.assign(es, {
 
 Object.assign(es, { "txt_password_security_last_checked": "Última comprobación: {value}" });
 Object.assign(es, { "txt_no_password_risks_in_filter": "No hay riesgos de contraseña en esta categoría" });
-Object.assign(es, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(es, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
+  "txt_delete_folder_with_subfolders": "¿Eliminar la carpeta \"{name}\" y sus {count} subcarpetas? Los elementos se moverán a Sin carpeta.",
+  "txt_import_env": "Importar .env",
+  "txt_copy_as_env": "Copiar como .env",
+  "txt_paste_env_content": "Pegue el contenido de un archivo .env. Cada KEY=VALUE se convierte en un campo oculto; los campos con el mismo nombre se actualizan."
+});
 
 export default es;

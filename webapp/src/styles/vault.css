@@ -1479,3 +1479,10 @@ select.input.duplicate-mode-toolbar-select {
   background: color-mix(in srgb, var(--primary) 10%, transparent);
   color: var(--primary);
 }
+
+.env-import-textarea {
+  min-height: 180px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: pre;
+}

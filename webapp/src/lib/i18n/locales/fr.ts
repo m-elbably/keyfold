@@ -1456,7 +1456,7 @@ const fr: Record<string, string> = {
   "txt_auth_request_missing_public_key": "Il manque une clé publique à la demande de connexion de l'appareil",
   "txt_ip_address": "Adresse IP",
   "txt_create_subfolder": "Créer un sous-dossier",
-  "txt_nested_folder_help": "Utilisez / pour imbriquer des dossiers, par exemple Travail/Messagerie. Créez d’abord le dossier parent. Renommer un dossier ne renomme pas ses sous-dossiers.",
+  "txt_nested_folder_help": "Utilisez / pour imbriquer des dossiers, par exemple Travail/Messagerie. Créez d’abord le dossier parent. Renommer un dossier renomme aussi ses sous-dossiers.",
 };
 
 Object.assign(fr, {
@@ -1465,6 +1465,11 @@ Object.assign(fr, {
 
 Object.assign(fr, { "txt_password_security_last_checked": "Dernière vérification : {value}" });
 Object.assign(fr, { "txt_no_password_risks_in_filter": "Aucun risque de mot de passe dans cette catégorie" });
-Object.assign(fr, { "txt_password_security_show_all": "Tout afficher", "txt_password_security_hide_all": "Tout masquer", "txt_password_security_jump": "Ouvrir", "txt_password_security_exposed_short": "Exposé {count} fois", "txt_password_security_weak_short": "Mot de passe faible", "txt_password_security_reused_short": "Réutilisé" });
+Object.assign(fr, { "txt_password_security_show_all": "Tout afficher", "txt_password_security_hide_all": "Tout masquer", "txt_password_security_jump": "Ouvrir", "txt_password_security_exposed_short": "Exposé {count} fois", "txt_password_security_weak_short": "Mot de passe faible", "txt_password_security_reused_short": "Réutilisé",
+  "txt_delete_folder_with_subfolders": "Supprimer le dossier « {name} » et ses {count} sous-dossiers ? Les éléments seront déplacés vers Aucun dossier.",
+  "txt_import_env": "Importer un .env",
+  "txt_copy_as_env": "Copier au format .env",
+  "txt_paste_env_content": "Collez le contenu d’un fichier .env. Chaque KEY=VALUE devient un champ masqué ; les champs portant le même nom sont mis à jour."
+});
 
 export default fr;

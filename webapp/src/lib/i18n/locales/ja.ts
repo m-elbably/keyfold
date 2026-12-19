@@ -1509,7 +1509,7 @@ const ja: Record<string, string> = {
   "txt_auth_request_missing_public_key": "デバイスのログインリクエストに公開鍵がありません",
   "txt_ip_address": "IP アドレス",
   "txt_create_subfolder": "サブフォルダーを作成",
-  "txt_nested_folder_help": "/ を使うとフォルダーを入れ子にできます（例: Work/Email）。先に親フォルダーを作成してください。フォルダー名を変更しても、サブフォルダーの名前は変わりません。",
+  "txt_nested_folder_help": "/ を使うとフォルダーを入れ子にできます（例: Work/Email）。先に親フォルダーを作成してください。フォルダー名を変更すると、サブフォルダーの名前も変わります。",
   "nav_password_security": "パスワードの安全性",
   "txt_password_security": "パスワードの安全性チェック",
   "txt_password_security_privacy": "パスワードはブラウザー内でローカルにチェックされます。漏洩データベースに送信されるのは匿名のハッシュの先頭部分のみです。",
@@ -1541,7 +1541,11 @@ const ja: Record<string, string> = {
   "txt_open_vault": "保管庫を開く",
   "txt_check_password_breach": "漏洩をチェック",
   "txt_password_not_found_in_breaches": "漏洩データベースには見つかりませんでした",
-  "txt_password_security_check_failed": "漏洩チェックを完了できませんでした。"
+  "txt_password_security_check_failed": "漏洩チェックを完了できませんでした。",
+  "txt_delete_folder_with_subfolders": "フォルダー「{name}」とその {count} 個のサブフォルダーを削除しますか？中のアイテムは「フォルダーなし」に移動します。",
+  "txt_import_env": ".env をインポート",
+  "txt_copy_as_env": ".env 形式でコピー",
+  "txt_paste_env_content": ".env ファイルの内容を貼り付けてください。各 KEY=VALUE は非表示フィールドになり、同じ名前のフィールドは更新されます。"
 };
 
 export default ja;

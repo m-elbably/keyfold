@@ -1456,7 +1456,7 @@ const de: Record<string, string> = {
   "txt_auth_request_missing_public_key": "Geräteanmeldungsanfrage fehlt ein öffentlicher Schlüssel",
   "txt_ip_address": "IP-Adresse",
   "txt_create_subfolder": "Unterordner erstellen",
-  "txt_nested_folder_help": "Mit / Ordner verschachteln, z. B. Arbeit/E-Mail. Erstellen Sie zuerst den übergeordneten Ordner. Das Umbenennen eines Ordners benennt seine Unterordner nicht um.",
+  "txt_nested_folder_help": "Mit / Ordner verschachteln, z. B. Arbeit/E-Mail. Erstellen Sie zuerst den übergeordneten Ordner. Beim Umbenennen eines Ordners werden auch seine Unterordner umbenannt.",
 };
 
 Object.assign(de, {
@@ -1465,6 +1465,11 @@ Object.assign(de, {
 
 Object.assign(de, { "txt_password_security_last_checked": "Zuletzt überprüft: {value}" });
 Object.assign(de, { "txt_no_password_risks_in_filter": "Keine Passwortrisiken in dieser Kategorie" });
-Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_password_security_hide_all": "Alle ausblenden", "txt_password_security_jump": "Öffnen", "txt_password_security_exposed_short": "{count}-mal geleakt", "txt_password_security_weak_short": "Schwaches Passwort", "txt_password_security_reused_short": "Wiederverwendet" });
+Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_password_security_hide_all": "Alle ausblenden", "txt_password_security_jump": "Öffnen", "txt_password_security_exposed_short": "{count}-mal geleakt", "txt_password_security_weak_short": "Schwaches Passwort", "txt_password_security_reused_short": "Wiederverwendet",
+  "txt_delete_folder_with_subfolders": "Ordner „{name}“ und seine {count} Unterordner löschen? Enthaltene Einträge werden nach „Kein Ordner“ verschoben.",
+  "txt_import_env": ".env importieren",
+  "txt_copy_as_env": "Als .env kopieren",
+  "txt_paste_env_content": "Fügen Sie den Inhalt einer .env-Datei ein. Jedes KEY=VALUE wird ein verborgenes Feld; gleichnamige Felder werden aktualisiert."
+});
 
 export default de;

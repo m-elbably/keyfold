@@ -1456,7 +1456,7 @@ const ru: Record<string, string> = {
   "txt_auth_request_denied": "Вход с устройства отклонен",
   "txt_auth_request_missing_public_key": "В запросе входа с устройства отсутствует открытый ключ",
   "txt_create_subfolder": "Создать подпапку",
-  "txt_nested_folder_help": "Используйте / для вложенных папок, например Работа/Почта. Сначала создайте родительскую папку. Переименование папки не переименовывает её подпапки.",
+  "txt_nested_folder_help": "Используйте / для вложенных папок, например Работа/Почта. Сначала создайте родительскую папку. При переименовании папки её подпапки тоже переименовываются.",
 };
 
 Object.assign(ru, {
@@ -1465,6 +1465,11 @@ Object.assign(ru, {
 
 Object.assign(ru, { "txt_password_security_last_checked": "Последняя проверка: {value}" });
 Object.assign(ru, { "txt_no_password_risks_in_filter": "В этой категории нет рисков для паролей" });
-Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
+  "txt_delete_folder_with_subfolders": "Удалить папку «{name}» и её подпапки ({count})? Элементы из них будут перемещены в «Без папки».",
+  "txt_import_env": "Импорт .env",
+  "txt_copy_as_env": "Копировать как .env",
+  "txt_paste_env_content": "Вставьте содержимое файла .env. Каждая пара KEY=VALUE станет скрытым полем; поля с тем же именем будут обновлены."
+});
 
 export default ru;

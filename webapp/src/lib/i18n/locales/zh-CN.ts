@@ -1459,7 +1459,7 @@ const zhCN: Record<string, string> = {
   "txt_auth_request_missing_public_key": "设备登录请求缺少公钥",
   "txt_ip_address": "IP 地址",
   "txt_create_subfolder": "创建子文件夹",
-  "txt_nested_folder_help": "使用 / 创建多级目录，例如 工作/邮箱。请先创建父文件夹。重命名文件夹不会同时重命名其子文件夹。",
+  "txt_nested_folder_help": "使用 / 创建多级目录，例如 工作/邮箱。请先创建父文件夹。重命名文件夹会同时重命名其子文件夹。",
 };
 
 Object.assign(zhCN, {
@@ -1494,7 +1494,11 @@ Object.assign(zhCN, {
   "txt_open_vault": "打开密码库",
   "txt_check_password_breach": "检查泄露",
   "txt_password_not_found_in_breaches": "未在泄露密码库中发现",
-  "txt_password_security_check_failed": "无法完成泄露检查。"
+  "txt_password_security_check_failed": "无法完成泄露检查。",
+  "txt_delete_folder_with_subfolders": "删除文件夹“{name}”及其 {count} 个子文件夹？其中的项目将移至“无文件夹”。",
+  "txt_import_env": "导入 .env",
+  "txt_copy_as_env": "复制为 .env",
+  "txt_paste_env_content": "粘贴 .env 文件内容。每个 KEY=VALUE 都会成为一个隐藏字段；同名字段将被更新。"
 });
 
 export default zhCN;

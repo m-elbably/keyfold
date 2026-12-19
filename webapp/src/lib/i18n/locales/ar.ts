@@ -1509,7 +1509,7 @@ const ar: Record<string, string> = {
   "txt_auth_request_missing_public_key": "طلب تسجيل دخول الجهاز يفتقر إلى مفتاح عام",
   "txt_ip_address": "عنوان IP",
   "txt_create_subfolder": "إنشاء مجلد فرعي",
-  "txt_nested_folder_help": "استخدم / لإنشاء مجلدات متداخلة، مثل: Work/Email. أنشئ المجلد الأصل أولًا. إعادة تسمية مجلد لا تعيد تسمية مجلداته الفرعية.",
+  "txt_nested_folder_help": "استخدم / لإنشاء مجلدات متداخلة، مثل: Work/Email. أنشئ المجلد الأصل أولًا. إعادة تسمية مجلد تعيد تسمية مجلداته الفرعية أيضًا.",
   "nav_password_security": "أمان كلمات المرور",
   "txt_password_security": "فحص أمان كلمات المرور",
   "txt_password_security_privacy": "يتم فحص كلمات المرور محليًا في متصفحك. يتم إرسال بادئة تجزئة مجهولة فقط إلى قاعدة بيانات الاختراق.",
@@ -1541,7 +1541,11 @@ const ar: Record<string, string> = {
   "txt_open_vault": "فتح الخزنة",
   "txt_check_password_breach": "فحص الاختراق",
   "txt_password_not_found_in_breaches": "غير موجود في قاعدة بيانات الاختراق",
-  "txt_password_security_check_failed": "تعذّر إكمال فحص الاختراق."
+  "txt_password_security_check_failed": "تعذّر إكمال فحص الاختراق.",
+  "txt_delete_folder_with_subfolders": "حذف المجلد \"{name}\" ومجلداته الفرعية ({count})؟ سيتم نقل العناصر إلى بلا مجلد.",
+  "txt_import_env": "استيراد ‎.env",
+  "txt_copy_as_env": "نسخ بتنسيق ‎.env",
+  "txt_paste_env_content": "الصق محتوى ملف ‎.env. يصبح كل KEY=VALUE حقلًا مخفيًا، ويتم تحديث الحقول التي تحمل الاسم نفسه."
 };
 
 export default ar;

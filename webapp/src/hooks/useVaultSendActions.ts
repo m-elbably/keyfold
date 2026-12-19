@@ -805,7 +805,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         }
       },
 
-      async renameFolder(folderId: string, name: string) {
+      // Nesting lives in folder names, so `children` carries the renamed paths of every subfolder.
+      async renameFolder(folderId: string, name: string, children: Array<{ id: string; name: string }> = []) {
         const id = String(folderId || '').trim();
         const nextName = String(name || '').trim();
         if (!id) {
@@ -824,13 +825,16 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         }
         try {
           if (!session) throw new Error(t('txt_vault_key_unavailable'));
-          const updated = await updateFolder(authedFetch, session, id, nextName);
-          upsertEncryptedFolder(updated);
-          patchDecryptedFolders((prev) => prev.map((folder) => (
-            folder.id === id
-              ? { ...folder, name: updated.name || folder.name, decName: nextName, revisionDate: updated.revisionDate }
-              : folder
-          )));
+          // ponytail: one request per subfolder; add a batch endpoint if trees get large
+          for (const rename of [{ id, name: nextName }, ...children]) {
+            const updated = await updateFolder(authedFetch, session, rename.id, rename.name);
+            upsertEncryptedFolder(updated);
+            patchDecryptedFolders((prev) => prev.map((folder) => (
+              folder.id === rename.id
+                ? { ...folder, name: updated.name || folder.name, decName: rename.name, revisionDate: updated.revisionDate }
+                : folder
+            )));
+          }
           void refreshVaultRevisionStamp();
           onNotify('success', t('txt_folder_updated'));
         } catch (error) {

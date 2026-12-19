@@ -1541,7 +1541,11 @@ const zhTW: Record<string, string> = {
   "txt_password_not_found_in_breaches": "未在外洩密碼庫中發現",
   "txt_password_security_check_failed": "無法完成外洩檢查。",
   "txt_create_subfolder": "建立子資料夾",
-  "txt_nested_folder_help": "使用 / 建立多層目錄，例如 工作/郵件。請先建立父資料夾。重新命名資料夾不會同時重新命名其子資料夾。",
+  "txt_nested_folder_help": "使用 / 建立多層目錄，例如 工作/郵件。請先建立父資料夾。重新命名資料夾會同時重新命名其子資料夾。",
+  "txt_delete_folder_with_subfolders": "刪除資料夾「{name}」及其 {count} 個子資料夾？其中的項目將移至「無資料夾」。",
+  "txt_import_env": "匯入 .env",
+  "txt_copy_as_env": "複製為 .env",
+  "txt_paste_env_content": "貼上 .env 檔案內容。每個 KEY=VALUE 都會成為一個隱藏欄位；同名欄位將被更新。"
 };
 
 export default zhTW;
