@@ -1182,7 +1182,6 @@ textarea {
 .toolbar.actions .btn.small,
 .actions .btn.small,
 .topbar-actions .btn,
-.list-icon-btn,
 .sort-trigger,
 .mobile-fab-trigger,
 .website-remove-btn,
@@ -1692,148 +1691,11 @@ input[type='file'].input::file-selector-button {
    Sections are separated by hairlines instead of floating cards; the close button stays
    pinned top-right and the item actions stay pinned to the bottom. ---- */
 @media (min-width: 1181px) {
-  .vault-grid-drawer .detail-col.vault-drawer {
-    width: min(600px, 48vw);
-    padding: 0;
-    background: var(--panel);
-    display: flex;
-    flex-direction: column;
-  }
-
-  .vault-drawer .vault-drawer-head {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    height: 0;
-    margin: 0;
-    overflow: visible;
-  }
-
-  .vault-drawer .vault-drawer-head .btn {
-    position: absolute;
-    top: 16px;
-    inset-inline-end: 16px;
-    width: 32px;
-    min-width: 32px;
-    height: 32px;
-    padding: 0;
-    border-color: transparent;
-    background: transparent;
-    color: var(--muted-strong);
-  }
-
-  .vault-drawer .vault-drawer-head .btn:hover:not(:disabled) {
-    background: var(--panel-muted);
-    color: var(--text);
-  }
-
-  .vault-drawer .detail-switch-stage {
-    display: flex;
-    flex: 1 0 auto;
-    flex-direction: column;
-  }
-
-  .vault-drawer .card {
-    margin: 0;
-    padding: 18px 24px;
-    border: 0;
-    border-bottom: 1px solid var(--line-soft);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
 
   /* First section is the item title: leave room for the close button. */
-  .vault-drawer .card:first-of-type {
-    padding-top: 22px;
-  }
-
-  .vault-drawer .card:first-of-type > :first-child {
-    padding-inline-end: 44px;
-  }
-
-  .vault-drawer .card h4 {
-    margin: 0 0 10px;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .vault-drawer .detail-title {
-    font-size: 20px;
-    font-weight: 800;
-  }
-
-  .vault-drawer .detail-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: auto 0 0;
-    padding: 14px 24px;
-    border-top: 1px solid var(--line);
-    background: var(--panel);
-  }
-
-  .vault-drawer .detail-actions .actions {
-    margin: 0;
-  }
 }
 
 /* Folders / filters slide-over: same flat panel as the item drawer. */
-@media (min-width: 1181px) {
-  .vault-grid-drawer .mobile-sidebar-sheet {
-    padding: 0;
-    background: var(--panel);
-  }
-
-  .vault-grid-drawer .mobile-sidebar-head {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    margin: 0;
-    padding: 16px 16px 12px 20px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--line-soft);
-  }
-
-  .vault-grid-drawer .mobile-sidebar-title {
-    font-size: 18px;
-    font-weight: 800;
-  }
-
-  .vault-grid-drawer .mobile-sidebar-close {
-    width: 32px;
-    height: 32px;
-    border-color: transparent;
-    background: transparent;
-    color: var(--muted-strong);
-  }
-
-  .vault-grid-drawer .mobile-sidebar-close:hover {
-    background: var(--panel-muted);
-    color: var(--text);
-  }
-
-  .vault-grid-drawer .mobile-sidebar-sheet .sidebar-block {
-    margin: 0;
-    padding: 12px 12px 14px;
-    border: 0;
-    border-bottom: 1px solid var(--line-soft);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .vault-grid-drawer .mobile-sidebar-sheet .sidebar-block:last-child {
-    border-bottom: 0;
-  }
-}
 
 /* ---- Icon actions: row-level buttons show only their icon (name in the tooltip / aria-label). ---- */
 .btn.icon-only,

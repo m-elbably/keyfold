@@ -1517,7 +1517,8 @@ Object.assign(zhCN, {
   "txt_discard_changes": "放弃更改？",
   "txt_unsaved_changes_message": "此项目有未保存的更改。继续操作将丢失这些更改。",
   "txt_discard": "放弃",
-  "txt_keep_editing": "继续编辑"
+  "txt_keep_editing": "继续编辑",
+  "txt_select_a_send": "选择一个 Send"
 });
 
 export default zhCN;

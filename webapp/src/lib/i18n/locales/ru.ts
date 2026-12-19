@@ -1488,7 +1488,8 @@ Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_discard_changes": "Отменить изменения?",
   "txt_unsaved_changes_message": "В элементе есть несохранённые изменения. Если продолжить, они будут потеряны.",
   "txt_discard": "Отменить",
-  "txt_keep_editing": "Продолжить редактирование"
+  "txt_keep_editing": "Продолжить редактирование",
+  "txt_select_a_send": "Выберите Send"
 });
 
 export default ru;

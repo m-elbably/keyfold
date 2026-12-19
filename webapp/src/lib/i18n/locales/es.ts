@@ -1488,7 +1488,8 @@ Object.assign(es, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_discard_changes": "¿Descartar cambios?",
   "txt_unsaved_changes_message": "Este elemento tiene cambios sin guardar. Se perderán si continúa.",
   "txt_discard": "Descartar",
-  "txt_keep_editing": "Seguir editando"
+  "txt_keep_editing": "Seguir editando",
+  "txt_select_a_send": "Selecciona un Send"
 });
 
 export default es;

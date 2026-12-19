@@ -1567,7 +1567,8 @@ Object.assign(en, {
   "txt_discard_changes": "Discard changes?",
   "txt_unsaved_changes_message": "This item has unsaved changes. They will be lost if you continue.",
   "txt_discard": "Discard",
-  "txt_keep_editing": "Keep editing"
+  "txt_keep_editing": "Keep editing",
+  "txt_select_a_send": "Select a Send"
 });
 
 export default en;

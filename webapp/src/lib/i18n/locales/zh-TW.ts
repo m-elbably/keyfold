@@ -1564,7 +1564,8 @@ const zhTW: Record<string, string> = {
   "txt_discard_changes": "捨棄變更？",
   "txt_unsaved_changes_message": "此項目有未儲存的變更。繼續操作將遺失這些變更。",
   "txt_discard": "捨棄",
-  "txt_keep_editing": "繼續編輯"
+  "txt_keep_editing": "繼續編輯",
+  "txt_select_a_send": "選擇一個 Send"
 };
 
 export default zhTW;

@@ -1488,7 +1488,8 @@ Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_pass
   "txt_discard_changes": "Änderungen verwerfen?",
   "txt_unsaved_changes_message": "Dieser Eintrag hat ungespeicherte Änderungen. Sie gehen verloren, wenn Sie fortfahren.",
   "txt_discard": "Verwerfen",
-  "txt_keep_editing": "Weiter bearbeiten"
+  "txt_keep_editing": "Weiter bearbeiten",
+  "txt_select_a_send": "Send auswählen"
 });
 
 export default de;
