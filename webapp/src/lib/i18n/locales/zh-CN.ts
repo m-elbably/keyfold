@@ -1498,7 +1498,26 @@ Object.assign(zhCN, {
   "txt_delete_folder_with_subfolders": "删除文件夹“{name}”及其 {count} 个子文件夹？其中的项目将移至“无文件夹”。",
   "txt_import_env": "导入 .env",
   "txt_copy_as_env": "复制为 .env",
-  "txt_paste_env_content": "粘贴 .env 文件内容。每个 KEY=VALUE 都会成为一个隐藏字段；同名字段将被更新。"
+  "txt_paste_env_content": "粘贴 .env 文件内容。每个 KEY=VALUE 都会成为一个隐藏字段；同名字段将被更新。",
+  "txt_more_actions": "更多操作",
+  "txt_new_type_here": "在此新建{type}",
+  "txt_rename": "重命名",
+  "txt_copy_username": "复制用户名",
+  "txt_copy_password": "复制密码",
+  "txt_new": "新建",
+  "txt_all": "全部",
+  "txt_selected_count": "已选择 {count} 项",
+  "txt_no_matching_items": "没有匹配的项目",
+  "txt_add_item": "添加项目",
+  "txt_health": "健康",
+  "txt_more": "更多",
+  "txt_vault": "密码库",
+  "txt_navigate": "导航",
+  "txt_vault_items_count": "{folders} 个文件夹中共 {count} 个项目",
+  "txt_discard_changes": "放弃更改？",
+  "txt_unsaved_changes_message": "此项目有未保存的更改。继续操作将丢失这些更改。",
+  "txt_discard": "放弃",
+  "txt_keep_editing": "继续编辑"
 });
 
 export default zhCN;

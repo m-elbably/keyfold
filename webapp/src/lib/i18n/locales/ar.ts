@@ -1545,7 +1545,26 @@ const ar: Record<string, string> = {
   "txt_delete_folder_with_subfolders": "حذف المجلد \"{name}\" ومجلداته الفرعية ({count})؟ سيتم نقل العناصر إلى بلا مجلد.",
   "txt_import_env": "استيراد ‎.env",
   "txt_copy_as_env": "نسخ بتنسيق ‎.env",
-  "txt_paste_env_content": "الصق محتوى ملف ‎.env. يصبح كل KEY=VALUE حقلًا مخفيًا، ويتم تحديث الحقول التي تحمل الاسم نفسه."
+  "txt_paste_env_content": "الصق محتوى ملف ‎.env. يصبح كل KEY=VALUE حقلًا مخفيًا، ويتم تحديث الحقول التي تحمل الاسم نفسه.",
+  "txt_more_actions": "إجراءات أخرى",
+  "txt_new_type_here": "{type} جديد هنا",
+  "txt_rename": "إعادة تسمية",
+  "txt_copy_username": "نسخ اسم المستخدم",
+  "txt_copy_password": "نسخ كلمة المرور",
+  "txt_new": "جديد",
+  "txt_all": "الكل",
+  "txt_selected_count": "تم تحديد {count}",
+  "txt_no_matching_items": "لا توجد عناصر مطابقة",
+  "txt_add_item": "إضافة عنصر",
+  "txt_health": "السلامة",
+  "txt_more": "المزيد",
+  "txt_vault": "الخزنة",
+  "txt_navigate": "تنقّل",
+  "txt_vault_items_count": "{count} عنصر في {folders} مجلد",
+  "txt_discard_changes": "تجاهل التغييرات؟",
+  "txt_unsaved_changes_message": "يحتوي هذا العنصر على تغييرات غير محفوظة. ستُفقد إذا تابعت.",
+  "txt_discard": "تجاهل",
+  "txt_keep_editing": "متابعة التحرير"
 };
 
 export default ar;

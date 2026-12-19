@@ -1545,7 +1545,26 @@ const ja: Record<string, string> = {
   "txt_delete_folder_with_subfolders": "フォルダー「{name}」とその {count} 個のサブフォルダーを削除しますか？中のアイテムは「フォルダーなし」に移動します。",
   "txt_import_env": ".env をインポート",
   "txt_copy_as_env": ".env 形式でコピー",
-  "txt_paste_env_content": ".env ファイルの内容を貼り付けてください。各 KEY=VALUE は非表示フィールドになり、同じ名前のフィールドは更新されます。"
+  "txt_paste_env_content": ".env ファイルの内容を貼り付けてください。各 KEY=VALUE は非表示フィールドになり、同じ名前のフィールドは更新されます。",
+  "txt_more_actions": "その他の操作",
+  "txt_new_type_here": "ここに新しい{type}",
+  "txt_rename": "名前を変更",
+  "txt_copy_username": "ユーザー名をコピー",
+  "txt_copy_password": "パスワードをコピー",
+  "txt_new": "新規",
+  "txt_all": "すべて",
+  "txt_selected_count": "{count} 件選択中",
+  "txt_no_matching_items": "一致するアイテムはありません",
+  "txt_add_item": "アイテムを追加",
+  "txt_health": "健全性",
+  "txt_more": "その他",
+  "txt_vault": "保管庫",
+  "txt_navigate": "移動",
+  "txt_vault_items_count": "{folders} 個のフォルダーに {count} 件のアイテム",
+  "txt_discard_changes": "変更を破棄しますか？",
+  "txt_unsaved_changes_message": "このアイテムには保存されていない変更があります。続行すると失われます。",
+  "txt_discard": "破棄",
+  "txt_keep_editing": "編集を続ける"
 };
 
 export default ja;

@@ -1469,7 +1469,26 @@ Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_delete_folder_with_subfolders": "Ta bort mappen \"{name}\" och dess {count} undermappar? Objekten flyttas till Ingen mapp.",
   "txt_import_env": "Importera .env",
   "txt_copy_as_env": "Kopiera som .env",
-  "txt_paste_env_content": "Klistra in innehållet i en .env-fil. Varje KEY=VALUE blir ett dolt fält; fält med samma namn uppdateras."
+  "txt_paste_env_content": "Klistra in innehållet i en .env-fil. Varje KEY=VALUE blir ett dolt fält; fält med samma namn uppdateras.",
+  "txt_more_actions": "Fler åtgärder",
+  "txt_new_type_here": "Ny {type} här",
+  "txt_rename": "Byt namn",
+  "txt_copy_username": "Kopiera användarnamn",
+  "txt_copy_password": "Kopiera lösenord",
+  "txt_new": "Ny",
+  "txt_all": "Alla",
+  "txt_selected_count": "{count} valda",
+  "txt_no_matching_items": "Inga matchande objekt",
+  "txt_add_item": "Lägg till objekt",
+  "txt_health": "Hälsa",
+  "txt_more": "Mer",
+  "txt_vault": "Valv",
+  "txt_navigate": "Navigera",
+  "txt_vault_items_count": "{count} objekt i {folders} mappar",
+  "txt_discard_changes": "Ignorera ändringar?",
+  "txt_unsaved_changes_message": "Objektet har osparade ändringar. De försvinner om du fortsätter.",
+  "txt_discard": "Ignorera",
+  "txt_keep_editing": "Fortsätt redigera"
 });
 
 export default sv;

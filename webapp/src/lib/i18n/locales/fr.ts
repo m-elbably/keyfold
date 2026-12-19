@@ -1469,7 +1469,26 @@ Object.assign(fr, { "txt_password_security_show_all": "Tout afficher", "txt_pass
   "txt_delete_folder_with_subfolders": "Supprimer le dossier « {name} » et ses {count} sous-dossiers ? Les éléments seront déplacés vers Aucun dossier.",
   "txt_import_env": "Importer un .env",
   "txt_copy_as_env": "Copier au format .env",
-  "txt_paste_env_content": "Collez le contenu d’un fichier .env. Chaque KEY=VALUE devient un champ masqué ; les champs portant le même nom sont mis à jour."
+  "txt_paste_env_content": "Collez le contenu d’un fichier .env. Chaque KEY=VALUE devient un champ masqué ; les champs portant le même nom sont mis à jour.",
+  "txt_more_actions": "Plus d’actions",
+  "txt_new_type_here": "Nouveau {type} ici",
+  "txt_rename": "Renommer",
+  "txt_copy_username": "Copier le nom d’utilisateur",
+  "txt_copy_password": "Copier le mot de passe",
+  "txt_new": "Nouveau",
+  "txt_all": "Tout",
+  "txt_selected_count": "{count} sélectionné(s)",
+  "txt_no_matching_items": "Aucun élément correspondant",
+  "txt_add_item": "Ajouter un élément",
+  "txt_health": "Santé",
+  "txt_more": "Plus",
+  "txt_vault": "Coffre",
+  "txt_navigate": "Naviguer",
+  "txt_vault_items_count": "{count} éléments dans {folders} dossiers",
+  "txt_discard_changes": "Abandonner les modifications ?",
+  "txt_unsaved_changes_message": "Cet élément contient des modifications non enregistrées. Elles seront perdues si vous continuez.",
+  "txt_discard": "Abandonner",
+  "txt_keep_editing": "Continuer la modification"
 });
 
 export default fr;

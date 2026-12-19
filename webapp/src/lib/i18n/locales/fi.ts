@@ -1469,7 +1469,26 @@ Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_delete_folder_with_subfolders": "Poistetaanko kansio \"{name}\" ja sen {count} alikansiota? Kohteet siirretään kohtaan Ei kansiota.",
   "txt_import_env": "Tuo .env",
   "txt_copy_as_env": "Kopioi .env-muodossa",
-  "txt_paste_env_content": "Liitä .env-tiedoston sisältö. Jokaisesta KEY=VALUE-rivistä tulee piilotettu kenttä; samannimiset kentät päivitetään."
+  "txt_paste_env_content": "Liitä .env-tiedoston sisältö. Jokaisesta KEY=VALUE-rivistä tulee piilotettu kenttä; samannimiset kentät päivitetään.",
+  "txt_more_actions": "Lisää toimintoja",
+  "txt_new_type_here": "Uusi {type} tähän",
+  "txt_rename": "Nimeä uudelleen",
+  "txt_copy_username": "Kopioi käyttäjänimi",
+  "txt_copy_password": "Kopioi salasana",
+  "txt_new": "Uusi",
+  "txt_all": "Kaikki",
+  "txt_selected_count": "{count} valittu",
+  "txt_no_matching_items": "Ei vastaavia kohteita",
+  "txt_add_item": "Lisää kohde",
+  "txt_health": "Kunto",
+  "txt_more": "Lisää",
+  "txt_vault": "Holvi",
+  "txt_navigate": "Siirry",
+  "txt_vault_items_count": "{count} kohdetta {folders} kansiossa",
+  "txt_discard_changes": "Hylätäänkö muutokset?",
+  "txt_unsaved_changes_message": "Kohteessa on tallentamattomia muutoksia. Ne menetetään, jos jatkat.",
+  "txt_discard": "Hylkää",
+  "txt_keep_editing": "Jatka muokkausta"
 });
 
 export default fi;

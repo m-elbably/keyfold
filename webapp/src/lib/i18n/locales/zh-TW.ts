@@ -1545,7 +1545,26 @@ const zhTW: Record<string, string> = {
   "txt_delete_folder_with_subfolders": "刪除資料夾「{name}」及其 {count} 個子資料夾？其中的項目將移至「無資料夾」。",
   "txt_import_env": "匯入 .env",
   "txt_copy_as_env": "複製為 .env",
-  "txt_paste_env_content": "貼上 .env 檔案內容。每個 KEY=VALUE 都會成為一個隱藏欄位；同名欄位將被更新。"
+  "txt_paste_env_content": "貼上 .env 檔案內容。每個 KEY=VALUE 都會成為一個隱藏欄位；同名欄位將被更新。",
+  "txt_more_actions": "更多操作",
+  "txt_new_type_here": "在此新增{type}",
+  "txt_rename": "重新命名",
+  "txt_copy_username": "複製使用者名稱",
+  "txt_copy_password": "複製密碼",
+  "txt_new": "新增",
+  "txt_all": "全部",
+  "txt_selected_count": "已選取 {count} 項",
+  "txt_no_matching_items": "沒有相符的項目",
+  "txt_add_item": "新增項目",
+  "txt_health": "健康",
+  "txt_more": "更多",
+  "txt_vault": "密碼庫",
+  "txt_navigate": "導覽",
+  "txt_vault_items_count": "{folders} 個資料夾中共 {count} 個項目",
+  "txt_discard_changes": "捨棄變更？",
+  "txt_unsaved_changes_message": "此項目有未儲存的變更。繼續操作將遺失這些變更。",
+  "txt_discard": "捨棄",
+  "txt_keep_editing": "繼續編輯"
 };
 
 export default zhTW;

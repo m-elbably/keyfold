@@ -1469,7 +1469,26 @@ Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_delete_folder_with_subfolders": "Удалить папку «{name}» и её подпапки ({count})? Элементы из них будут перемещены в «Без папки».",
   "txt_import_env": "Импорт .env",
   "txt_copy_as_env": "Копировать как .env",
-  "txt_paste_env_content": "Вставьте содержимое файла .env. Каждая пара KEY=VALUE станет скрытым полем; поля с тем же именем будут обновлены."
+  "txt_paste_env_content": "Вставьте содержимое файла .env. Каждая пара KEY=VALUE станет скрытым полем; поля с тем же именем будут обновлены.",
+  "txt_more_actions": "Другие действия",
+  "txt_new_type_here": "Новый элемент «{type}» здесь",
+  "txt_rename": "Переименовать",
+  "txt_copy_username": "Копировать имя пользователя",
+  "txt_copy_password": "Копировать пароль",
+  "txt_new": "Создать",
+  "txt_all": "Все",
+  "txt_selected_count": "Выбрано: {count}",
+  "txt_no_matching_items": "Ничего не найдено",
+  "txt_add_item": "Добавить элемент",
+  "txt_health": "Проверка",
+  "txt_more": "Ещё",
+  "txt_vault": "Хранилище",
+  "txt_navigate": "Навигация",
+  "txt_vault_items_count": "Элементов: {count}, папок: {folders}",
+  "txt_discard_changes": "Отменить изменения?",
+  "txt_unsaved_changes_message": "В элементе есть несохранённые изменения. Если продолжить, они будут потеряны.",
+  "txt_discard": "Отменить",
+  "txt_keep_editing": "Продолжить редактирование"
 });
 
 export default ru;

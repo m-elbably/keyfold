@@ -27,6 +27,8 @@
   --shadow-lg: 0 12px 32px rgba(16, 16, 20, 0.10), 0 2px 6px rgba(16, 16, 20, 0.05);
   --shadow-xl: 0 24px 48px rgba(16, 16, 20, 0.18);
   --shadow-glow: 0 0 0 3px rgba(59, 91, 219, 0.18);
+  --hover-bg: rgba(16, 16, 20, 0.045);
+  --selected-bg: #e8edff;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 8px;
@@ -117,4 +119,6 @@
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-xl: 0 24px 48px rgba(0, 0, 0, 0.6);
   --shadow-glow: 0 0 0 3px rgba(125, 149, 255, 0.22);
+  --hover-bg: rgba(255, 255, 255, 0.05);
+  --selected-bg: rgba(125, 149, 255, 0.16);
 }
