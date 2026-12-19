@@ -1469,7 +1469,26 @@ Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_pass
   "txt_delete_folder_with_subfolders": "Ordner „{name}“ und seine {count} Unterordner löschen? Enthaltene Einträge werden nach „Kein Ordner“ verschoben.",
   "txt_import_env": ".env importieren",
   "txt_copy_as_env": "Als .env kopieren",
-  "txt_paste_env_content": "Fügen Sie den Inhalt einer .env-Datei ein. Jedes KEY=VALUE wird ein verborgenes Feld; gleichnamige Felder werden aktualisiert."
+  "txt_paste_env_content": "Fügen Sie den Inhalt einer .env-Datei ein. Jedes KEY=VALUE wird ein verborgenes Feld; gleichnamige Felder werden aktualisiert.",
+  "txt_more_actions": "Weitere Aktionen",
+  "txt_new_type_here": "Neu hier: {type}",
+  "txt_rename": "Umbenennen",
+  "txt_copy_username": "Benutzernamen kopieren",
+  "txt_copy_password": "Passwort kopieren",
+  "txt_new": "Neu",
+  "txt_all": "Alle",
+  "txt_selected_count": "{count} ausgewählt",
+  "txt_no_matching_items": "Keine passenden Einträge",
+  "txt_add_item": "Eintrag hinzufügen",
+  "txt_health": "Zustand",
+  "txt_more": "Mehr",
+  "txt_vault": "Tresor",
+  "txt_navigate": "Navigieren",
+  "txt_vault_items_count": "{count} Einträge in {folders} Ordnern",
+  "txt_discard_changes": "Änderungen verwerfen?",
+  "txt_unsaved_changes_message": "Dieser Eintrag hat ungespeicherte Änderungen. Sie gehen verloren, wenn Sie fortfahren.",
+  "txt_discard": "Verwerfen",
+  "txt_keep_editing": "Weiter bearbeiten"
 });
 
 export default de;

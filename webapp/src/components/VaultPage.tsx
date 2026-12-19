@@ -3,15 +3,11 @@ import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
 import VaultDetailView from '@/components/vault/VaultDetailView';
 import VaultEditor from '@/components/vault/VaultEditor';
-import VaultListPanel from '@/components/vault/VaultListPanel';
-import VaultSidebar from '@/components/vault/VaultSidebar';
+import VaultExplorer from '@/components/vault/VaultExplorer';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   MOBILE_LAYOUT_QUERY,
-  VAULT_LIST_OVERSCAN,
-  VAULT_LIST_ROW_HEIGHT,
-  VAULT_TABLE_ROW_HEIGHT,
   cardListSubtitle,
-  FOLDER_SORT_STORAGE_KEY,
   VAULT_SORT_STORAGE_KEY,
   bankAccountListSubtitle,
   cipherTypeKey,
@@ -34,7 +30,7 @@ import {
 } from '@/components/vault/vault-page-helpers';
 import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
 import { computeSshFingerprint, generateDefaultSshKeyMaterial } from '@/lib/ssh';
-import { ChevronLeft, X } from 'lucide-preact';
+import { ChevronLeft, LayoutList, Plus } from 'lucide-preact';
 import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { folderDescendants, renamedPath } from '@/lib/folder-tree';
@@ -69,7 +65,6 @@ interface VaultPageProps {
   attachmentDownloadPercent: number | null;
   uploadingAttachmentName: string;
   attachmentUploadPercent: number | null;
-  mobileSidebarToggleKey: number;
 }
 
 
@@ -82,16 +77,12 @@ export default function VaultPage(props: VaultPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchComposing, setSearchComposing] = useState(false);
   const [sortMode, setSortMode] = useState<VaultSortMode>('edited');
-  const [sortMenuOpen, setSortMenuOpen] = useState(false);
-  const [folderSortMode, setFolderSortMode] = useState<VaultSortMode>('name');
-  const [folderSortMenuOpen, setFolderSortMenuOpen] = useState(false);
   const [duplicateMode, setDuplicateMode] = useState<DuplicateDetectionMode>('exact');
   const [sidebarFilter, setSidebarFilter] = useState<SidebarFilter>({ kind: 'all' });
   const [selectedCipherId, setSelectedCipherId] = useState('');
   const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>({});
   const pendingFocusCipherIdRef = useRef<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [draft, setDraft] = useState<VaultDraft | null>(null);
@@ -115,7 +106,6 @@ export default function VaultPage(props: VaultPageProps) {
     () => (pendingDeleteFolder ? folderDescendants(props.folders, pendingDeleteFolder.decName || pendingDeleteFolder.name || '') : []),
     [pendingDeleteFolder, props.folders]
   );
-  const [deleteAllFoldersOpen, setDeleteAllFoldersOpen] = useState(false);
   const [totpLive, setTotpLive] = useState<TotpCodeResult | null>(null);
   const [hiddenFieldVisibleMap, setHiddenFieldVisibleMap] = useState<Record<number, boolean>>({});
   const [attachmentQueue, setAttachmentQueue] = useState<File[]>([]);
@@ -126,22 +116,15 @@ export default function VaultPage(props: VaultPageProps) {
   const [repromptApprovedCipherId, setRepromptApprovedCipherId] = useState<string | null>(null);
   const [pendingDeletePasskeyIndex, setPendingDeletePasskeyIndex] = useState<number | null>(null);
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
-  // Must match the row pitch in CSS: cards on mobile, table rows on desktop.
-  const rowHeight = isMobileLayout ? VAULT_LIST_ROW_HEIGHT : VAULT_TABLE_ROW_HEIGHT;
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const createMenuRef = useRef<HTMLDivElement | null>(null);
-  const sortMenuRef = useRef<HTMLDivElement | null>(null);
-  const folderSortMenuRef = useRef<HTMLDivElement | null>(null);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
-  const listPanelRef = useRef<HTMLDivElement | null>(null);
-  const mobileSidebarToggleKeyRef = useRef(props.mobileSidebarToggleKey);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  // The draft as it was when editing started, to detect unsaved changes.
+  const draftBaselineRef = useRef('');
+  const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
 
   const sshSeedTicketRef = useRef(0);
   const sshFingerprintTicketRef = useRef(0);
-  const listScrollBucketRef = useRef(0);
-  const [listScrollTop, setListScrollTop] = useState(0);
-  const [listViewportHeight, setListViewportHeight] = useState(0);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -155,12 +138,6 @@ export default function VaultPage(props: VaultPageProps) {
     media.addListener(sync);
     return () => media.removeListener(sync);
   }, []);
-
-  useEffect(() => {
-    if (props.mobileSidebarToggleKey === mobileSidebarToggleKeyRef.current) return;
-    mobileSidebarToggleKeyRef.current = props.mobileSidebarToggleKey;
-    setMobileSidebarOpen((open) => !open);
-  }, [props.mobileSidebarToggleKey]);
 
   useEffect(() => {
     const onQuickAdd = () => {
@@ -189,91 +166,18 @@ export default function VaultPage(props: VaultPageProps) {
     }
   }, [sortMode]);
 
+  // "/" focuses the explorer search from anywhere outside a text field.
   useEffect(() => {
-    try {
-      const saved = String(localStorage.getItem(FOLDER_SORT_STORAGE_KEY) || '').trim() as VaultSortMode;
-      if (saved === 'edited' || saved === 'created' || saved === 'name') {
-        setFolderSortMode(saved);
-      }
-    } catch {
-      // ignore storage read failures
-    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"], .dialog-mask')) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(FOLDER_SORT_STORAGE_KEY, folderSortMode);
-    } catch {
-      // ignore storage write failures
-    }
-  }, [folderSortMode]);
-
-  useEffect(() => {
-    const node = listPanelRef.current;
-    if (!node) return;
-    const updateSize = () => setListViewportHeight(node.clientHeight || 0);
-    updateSize();
-    const resizeObserver = new ResizeObserver(updateSize);
-    resizeObserver.observe(node);
-    return () => resizeObserver.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!createMenuOpen) return;
-      const target = event.target as Node | null;
-      if (createMenuRef.current && target && !createMenuRef.current.contains(target)) {
-        setCreateMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCreateMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [createMenuOpen]);
-
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!sortMenuOpen) return;
-      const target = event.target as Node | null;
-      if (sortMenuRef.current && target && !sortMenuRef.current.contains(target)) {
-        setSortMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSortMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [sortMenuOpen]);
-
-  useEffect(() => {
-    const onPointerDown = (event: Event) => {
-      if (!folderSortMenuOpen) return;
-      const target = event.target as Node | null;
-      if (folderSortMenuRef.current && target && !folderSortMenuRef.current.contains(target)) {
-        setFolderSortMenuOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFolderSortMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [folderSortMenuOpen]);
 
   useEffect(() => {
     setRepromptApprovedCipherId(null);
@@ -480,19 +384,6 @@ export default function VaultPage(props: VaultPageProps) {
     return ids;
   }, [filteredCiphers]);
 
-  const sidebarFilterKey = useMemo(() => {
-    if (sidebarFilter.kind === 'folder') return `folder:${sidebarFilter.folderId ?? 'none'}`;
-    if (sidebarFilter.kind === 'type') return `type:${sidebarFilter.value}`;
-    if (sidebarFilter.kind === 'duplicates') return `duplicates:${duplicateMode}`;
-    return sidebarFilter.kind;
-  }, [sidebarFilter, duplicateMode]);
-
-  useEffect(() => {
-    setListScrollTop(0);
-    listScrollBucketRef.current = 0;
-    listPanelRef.current?.scrollTo({ top: 0 });
-  }, [searchQuery, sortMode, sidebarFilterKey]);
-
   useEffect(() => {
     if (sidebarFilter.kind === 'duplicates' && sortMode !== 'name') {
       setSortMode('name');
@@ -543,7 +434,6 @@ export default function VaultPage(props: VaultPageProps) {
       setShowPassword(false);
       setHiddenFieldVisibleMap({});
       setMobilePanel('detail');
-      setMobileSidebarOpen(false);
       pendingFocusCipherIdRef.current = null;
       if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
         const url = new URL(window.location.href);
@@ -556,35 +446,10 @@ export default function VaultPage(props: VaultPageProps) {
       return;
     }
 
-    if (!filteredCiphers.length) {
-      if (selectedCipherId) setSelectedCipherId('');
-      return;
-    }
-    if (!selectedCipherId || !filteredCipherIds.has(selectedCipherId)) {
-      setSelectedCipherId(filteredCiphers[0].id);
-    }
+    if (selectedCipherId && !filteredCipherIds.has(selectedCipherId)) setSelectedCipherId('');
   }, [filteredCiphers, filteredCipherIds, selectedCipherId, isCreating]);
 
   const selectedCipher = useMemo(() => cipherById.get(selectedCipherId) || null, [cipherById, selectedCipherId]);
-  const virtualRange = useMemo(() => {
-    if (!filteredCiphers.length) {
-      return { start: 0, end: 0, padTop: 0, padBottom: 0 };
-    }
-    const viewport = Math.max(listViewportHeight, rowHeight * 8);
-    const visibleCount = Math.ceil(viewport / rowHeight);
-    const start = Math.max(0, Math.floor(listScrollTop / rowHeight) - VAULT_LIST_OVERSCAN);
-    const end = Math.min(filteredCiphers.length, start + visibleCount + VAULT_LIST_OVERSCAN * 2);
-    return {
-      start,
-      end,
-      padTop: start * rowHeight,
-      padBottom: Math.max(0, (filteredCiphers.length - end) * rowHeight),
-    };
-  }, [filteredCiphers.length, listScrollTop, listViewportHeight, rowHeight]);
-  const visibleCiphers = useMemo(
-    () => filteredCiphers.slice(virtualRange.start, virtualRange.end),
-    [filteredCiphers, virtualRange.start, virtualRange.end]
-  );
   const selectedAttachments = useMemo(
     () => (Array.isArray(selectedCipher?.attachments) ? selectedCipher.attachments : []),
     [selectedCipher]
@@ -627,7 +492,6 @@ export default function VaultPage(props: VaultPageProps) {
     () => Object.values(selectedMap).reduce((sum, v) => sum + (v ? 1 : 0), 0),
     [selectedMap]
   );
-  const totalCipherCount = filteredCiphers.length;
 
 const folderName = useCallback((id: string | null | undefined): string => {
   if (!id) return t('txt_no_folder');
@@ -648,18 +512,12 @@ const folderName = useCallback((id: string | null | undefined): string => {
     return cipherTypeLabel(Number(cipher.type || 1));
   }, [cipherMetaById]);
 
-  const handleListScroll = useCallback((top: number): void => {
-    const bucket = Math.floor(Math.max(0, top) / rowHeight);
-    if (bucket === listScrollBucketRef.current) return;
-    listScrollBucketRef.current = bucket;
-    setListScrollTop(top);
-  }, [rowHeight]);
-
-  const startCreate = useCallback((type: number): void => {
-    setDraft(createEmptyDraft(type));
+  const startCreate = useCallback((type: number, folderId?: string | null): void => {
+    const nextDraft = { ...createEmptyDraft(type), ...(folderId ? { folderId } : {}) };
+    draftBaselineRef.current = JSON.stringify(nextDraft);
+    setDraft(nextDraft);
     setIsCreating(true);
     setIsEditing(true);
-    setCreateMenuOpen(false);
     setSelectedCipherId('');
     setShowPassword(false);
     setHiddenFieldVisibleMap({});
@@ -667,13 +525,14 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setAttachmentQueue([]);
     setRemovedAttachmentIds({});
     setMobilePanel('edit');
-    setMobileSidebarOpen(false);
     if (type === 5) void seedSshDefaults();
   }, []);
 
-  const startEdit = useCallback((): void => {
-    if (!selectedCipher) return;
-    setDraft(draftFromCipher(selectedCipher));
+  const startEditCipher = useCallback((cipher: Cipher): void => {
+    const nextDraft = draftFromCipher(cipher);
+    draftBaselineRef.current = JSON.stringify(nextDraft);
+    setSelectedCipherId(cipher.id);
+    setDraft(nextDraft);
     setIsCreating(false);
     setIsEditing(true);
     setShowPassword(false);
@@ -682,8 +541,10 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setAttachmentQueue([]);
     setRemovedAttachmentIds({});
     setMobilePanel('edit');
-    setMobileSidebarOpen(false);
-  }, [selectedCipher]);
+  }, []);
+  const startEdit = useCallback((): void => {
+    if (selectedCipher) startEditCipher(selectedCipher);
+  }, [selectedCipher, startEditCipher]);
 
   const cancelEdit = useCallback((): void => {
     const returnToDetail = !isCreating && !!selectedCipher;
@@ -1108,21 +969,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     }
   }
 
-  async function confirmDeleteAllFolders(): Promise<void> {
-    if (!props.folders.length) return;
-    setBusy(true);
-    try {
-      await props.onBulkDeleteFolders(props.folders.map((folder) => folder.id));
-      if (sidebarFilter.kind === 'folder') {
-        setSidebarFilter({ kind: 'all' });
-      }
-      setDeleteAllFoldersOpen(false);
-    } catch {
-      // The action layer already shows the user-facing error toast.
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const handleClearSearch = useCallback(() => setSearchInput(''), []);
   const handleSearchCompositionStart = useCallback(() => setSearchComposing(true), []);
@@ -1130,27 +976,9 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setSearchComposing(false);
     setSearchInput(value);
   }, []);
-  const handleToggleSortMenu = useCallback(() => setSortMenuOpen((open) => !open), []);
-  const handleSelectSortMode = useCallback((value: VaultSortMode) => {
-    setSortMode(value);
-    setSortMenuOpen(false);
-  }, []);
+  const handleSelectSortMode = useCallback((value: VaultSortMode) => setSortMode(value), []);
   const handleSyncVault = useCallback(() => { void syncVault(); }, [props.onRefresh]);
   const handleOpenBulkDelete = useCallback(() => setBulkDeleteOpen(true), []);
-  const handleSelectDuplicates = useCallback(() => {
-    if (duplicateMode !== 'exact') return;
-    const map: Record<string, boolean> = {};
-    const seen = new Set<string>();
-    for (const cipher of filteredCiphers) {
-      const signature = duplicateSignatureInfo?.byId.get(cipher.id)?.[0] || buildCipherDuplicateSignatures(cipher, 'exact')[0];
-      if (seen.has(signature)) {
-        map[cipher.id] = true;
-        continue;
-      }
-      seen.add(signature);
-    }
-    setSelectedMap(map);
-  }, [filteredCiphers, duplicateSignatureInfo, duplicateMode]);
   const handleSelectUniqueFromDuplicates = useCallback(() => {
     const map: Record<string, boolean> = {};
     const seen = new Set<number>();
@@ -1165,12 +993,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     }
     setSelectedMap(map);
   }, [filteredCiphers, duplicateGroupIndexById]);
-  const handleSelectAll = useCallback(() => {
-    const map: Record<string, boolean> = {};
-    for (const cipher of filteredCiphers) map[cipher.id] = true;
-    setSelectedMap(map);
-  }, [filteredCiphers]);
-  const handleToggleCreateMenu = useCallback(() => setCreateMenuOpen((open) => !open), []);
   const handleBulkRestore = useCallback(() => { void confirmBulkRestore(); }, [selectedMap, props.onBulkRestore]);
   const handleBulkArchive = useCallback(() => setBulkArchiveOpen(true), []);
   const handleBulkUnarchive = useCallback(() => { void confirmBulkUnarchive(); }, [selectedMap, props.onBulkUnarchive]);
@@ -1179,26 +1001,61 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setMoveOpen(true);
   }, []);
   const handleClearSelection = useCallback(() => setSelectedMap({}), []);
-  const handleToggleSelected = useCallback((cipherId: string, checked: boolean) =>
-    setSelectedMap((prev) => {
-      if (checked) return { ...prev, [cipherId]: true };
-      if (!prev[cipherId]) return prev;
-      const next = { ...prev };
-      delete next[cipherId];
-      return next;
-    })
-  , []);
-  const handleSelectCipher = useCallback((cipherId: string) => {
-    if (isEditing || isCreating) {
-      cancelEdit();
+  // Run `action` now, or after the user agrees to drop unsaved edits.
+  const guardUnsaved = useCallback((action: () => void) => {
+    if (isEditing && draft && JSON.stringify(draft) !== draftBaselineRef.current) {
+      setPendingDiscard(() => action);
+      return;
     }
-    setSelectedCipherId(cipherId);
-    setRepromptApprovedCipherId(null);
-    setShowPassword(false);
-    setHiddenFieldVisibleMap({});
-    setMobilePanel('detail');
-    setMobileSidebarOpen(false);
-  }, [isEditing, isCreating, cancelEdit]);
+    action();
+  }, [isEditing, draft]);
+  const handleSelectCipher = useCallback((cipherId: string) => {
+    guardUnsaved(() => {
+      if (isEditing || isCreating) cancelEdit();
+      setSelectedCipherId(cipherId);
+      setRepromptApprovedCipherId(null);
+      setShowPassword(false);
+      setHiddenFieldVisibleMap({});
+      setMobilePanel('detail');
+    });
+  }, [guardUnsaved, isEditing, isCreating, cancelEdit]);
+  const handleEditCipher = useCallback((cipherId: string) => {
+    const cipher = cipherById.get(cipherId);
+    if (!cipher || cipher.deletedDate) return;
+    // Items behind master-password reprompt open locked; editing starts from the unlocked view.
+    if (Number(cipher.reprompt || 0) === 1 && repromptApprovedCipherId !== cipher.id) {
+      handleSelectCipher(cipherId);
+      return;
+    }
+    guardUnsaved(() => startEditCipher(cipher));
+  }, [cipherById, repromptApprovedCipherId, handleSelectCipher, guardUnsaved, startEditCipher]);
+  const handleStartCreate = useCallback((type: number, folderId?: string | null) => {
+    guardUnsaved(() => startCreate(type, folderId));
+  }, [guardUnsaved, startCreate]);
+  const handleMoveItems = useCallback((ids: string[], folderId: string | null) => {
+    setBusy(true);
+    props.onBulkMove(ids, folderId)
+      .then(() => setSelectedMap({}))
+      .catch(() => { /* the action layer already shows the error toast */ })
+      .finally(() => setBusy(false));
+  }, [props.onBulkMove]);
+  // Moving a folder renames it (and its subfolders) under the new parent path.
+  const handleMoveFolder = useCallback((folder: Folder, targetParent: Folder | null) => {
+    const oldPath = folder.decName || folder.name || '';
+    if (!oldPath) return;
+    const leaf = oldPath.slice(oldPath.lastIndexOf('/') + 1);
+    const parentPath = targetParent ? targetParent.decName || targetParent.name || '' : '';
+    const newPath = parentPath ? `${parentPath}/${leaf}` : leaf;
+    if (newPath === oldPath) return;
+    const children = folderDescendants(props.folders, oldPath).map((child) => ({
+      id: child.id,
+      name: renamedPath(child.decName || child.name || '', oldPath, newPath),
+    }));
+    setBusy(true);
+    props.onRenameFolder(folder.id, newPath, children)
+      .catch(() => { /* the action layer already shows the error toast */ })
+      .finally(() => setBusy(false));
+  }, [props.folders, props.onRenameFolder]);
   const closeDetailPanel = useCallback(() => {
     if (isEditing) cancelEdit();
     else setMobilePanel('list');
@@ -1213,8 +1070,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [mobilePanel]);
-  const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
-  const handleOpenDeleteAllFolders = useCallback(() => setDeleteAllFoldersOpen(true), []);
   const handleOpenCreateFolder = useCallback((parent?: Folder) => {
     setNewFolderName(parent ? `${parent.decName || parent.name || parent.id}/` : '');
     setCreateFolderOpen(true);
@@ -1223,114 +1078,59 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setPendingRenameFolder(folder);
     setRenameFolderName(folder.decName || folder.name || '');
   }, []);
-  const handleToggleFolderSortMenu = useCallback(() => setFolderSortMenuOpen((open) => !open), []);
-  const handleSelectFolderSortMode = useCallback((value: VaultSortMode) => {
-    setFolderSortMode(value);
-    setFolderSortMenuOpen(false);
-  }, []);
-  const handleMobileSidebarMaskClick = useCallback(() => {
-    if (!mobileSidebarOpen) return;
-    setMobileSidebarOpen(false);
-  }, [mobileSidebarOpen]);
 
   return (
     <>
-      <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : 'vault-grid-drawer'}`}>
-        <div
-          className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
-          onClick={handleMobileSidebarMaskClick}
-        />
-        {!isMobileLayout && (
-          // Clicking outside closes the drawer, except while editing so unsaved changes are kept.
-          <div
-            className={`vault-drawer-mask ${mobilePanel !== 'list' ? 'open' : ''}`}
-            onClick={() => {
-              if (!isEditing) setMobilePanel('list');
-            }}
-          />
-        )}
-        <VaultSidebar
-          folders={props.folders}
-          sidebarFilter={sidebarFilter}
-          busy={busy}
-          isMobileLayout
-          mobileSidebarOpen={mobileSidebarOpen}
-          folderSortMode={folderSortMode}
-          folderSortMenuOpen={folderSortMenuOpen}
-          folderSortMenuRef={folderSortMenuRef}
-          onCloseMobileSidebar={handleCloseMobileSidebar}
-          onChangeFilter={setSidebarFilter}
-          onOpenDeleteAllFolders={handleOpenDeleteAllFolders}
-          onOpenCreateFolder={handleOpenCreateFolder}
-          onOpenRenameFolder={handleOpenRenameFolder}
-          onOpenDeleteFolder={setPendingDeleteFolder}
-          onToggleFolderSortMenu={handleToggleFolderSortMenu}
-          onSelectFolderSortMode={handleSelectFolderSortMode}
-        />
-
-        <VaultListPanel
+      <div className={`vault-grid vault-explorer-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
+        <VaultExplorer
           busy={busy}
           loading={props.loading}
           error={props.error}
           folders={props.folders}
+          filteredCiphers={filteredCiphers}
           searchInput={searchInput}
           sortMode={sortMode}
-          sortMenuOpen={sortMenuOpen}
           duplicateMode={duplicateMode}
-          selectedCount={selectedCount}
-          totalCipherCount={totalCipherCount}
-          filteredCiphers={filteredCiphers}
-          visibleCiphers={visibleCiphers}
           duplicateGroupIndexById={duplicateGroupIndexById}
-          virtualRange={virtualRange}
-          selectedCipherId={mobilePanel === 'list' ? '' : selectedCipherId}
-          selectedMap={selectedMap}
           sidebarFilter={sidebarFilter}
+          selectedCipherId={isMobileLayout && mobilePanel === 'list' ? '' : selectedCipherId}
+          selectedMap={selectedMap}
+          selectedCount={selectedCount}
           isMobileLayout={isMobileLayout}
           mobileFabVisible={!isMobileLayout || mobilePanel === 'list'}
-          createMenuOpen={createMenuOpen}
-          createMenuRef={createMenuRef}
-          sortMenuRef={sortMenuRef}
-          listPanelRef={listPanelRef}
+          searchInputRef={searchInputRef}
           onSearchInput={setSearchInput}
           onClearSearch={handleClearSearch}
           onSearchCompositionStart={handleSearchCompositionStart}
           onSearchCompositionEnd={handleSearchCompositionEnd}
-          onToggleSortMenu={handleToggleSortMenu}
           onSelectSortMode={handleSelectSortMode}
           onDuplicateModeChange={setDuplicateMode}
           onChangeFilter={setSidebarFilter}
           onSyncVault={handleSyncVault}
-          onOpenBulkDelete={handleOpenBulkDelete}
-          onSelectDuplicates={handleSelectDuplicates}
-          onSelectUniqueFromDuplicates={handleSelectUniqueFromDuplicates}
-          onSelectAll={handleSelectAll}
-          onToggleCreateMenu={handleToggleCreateMenu}
-          onStartCreate={startCreate}
-          onBulkRestore={handleBulkRestore}
-          onBulkArchive={handleBulkArchive}
-          onBulkUnarchive={handleBulkUnarchive}
-          onOpenMove={handleOpenMove}
-          onClearSelection={handleClearSelection}
-          onScroll={handleListScroll}
-          onToggleSelected={handleToggleSelected}
+          onSetSelection={setSelectedMap}
           onSelectCipher={handleSelectCipher}
-          onOpenFolders={() => setMobileSidebarOpen(true)}
-          folderName={folderName}
+          onEditCipher={handleEditCipher}
+          onStartCreate={handleStartCreate}
+          onOpenCreateFolder={handleOpenCreateFolder}
+          onOpenRenameFolder={handleOpenRenameFolder}
+          onOpenDeleteFolder={setPendingDeleteFolder}
+          onMoveFolder={handleMoveFolder}
+          onMoveItems={handleMoveItems}
+          onArchiveCipher={setPendingArchive}
+          onDeleteCipher={setPendingDelete}
+          onOpenMoveSelected={handleOpenMove}
+          onOpenBulkArchive={handleBulkArchive}
+          onBulkUnarchive={handleBulkUnarchive}
+          onBulkRestore={handleBulkRestore}
+          onOpenBulkDelete={handleOpenBulkDelete}
+          onSelectDuplicates={handleSelectUniqueFromDuplicates}
           listSubtitle={listSubtitle}
         />
 
         <section
-          className={`detail-col ${isMobileLayout ? 'mobile-detail-sheet' : 'vault-drawer'} ${mobilePanel !== 'list' ? 'open' : ''}`}
-          aria-hidden={mobilePanel === 'list'}
+          className={`detail-col ${isMobileLayout ? `mobile-detail-sheet ${mobilePanel !== 'list' ? 'open' : ''}` : 'detail-pane'}`}
+          aria-hidden={isMobileLayout && mobilePanel === 'list'}
         >
-          {!isMobileLayout && mobilePanel !== 'list' && (
-            <div className="vault-drawer-head">
-              <button type="button" className="btn btn-secondary small topbar-icon-btn" aria-label={t('txt_close')} title={t('txt_close')} onClick={closeDetailPanel}>
-                <X size={15} className="btn-icon" />
-              </button>
-            </div>
-          )}
           {isMobileLayout && mobilePanel !== 'list' && (
             <div className="mobile-panel-head">
               <button
@@ -1419,7 +1219,21 @@ const folderName = useCallback((id: string | null | undefined): string => {
                     </button>
                   </div>
                 )
-                : <div className="empty card">{t('txt_select_an_item')}</div>
+                : (
+                  <div className="detail-empty">
+                    <div className="detail-empty-icon" aria-hidden="true"><LayoutList size={22} /></div>
+                    <strong>{t('txt_select_an_item')}</strong>
+                    <span>{t('txt_vault_items_count', { count: props.ciphers.filter(isCipherVisibleInNormalVault).length, folders: props.folders.length })}</span>
+                    <button type="button" className="btn btn-primary small" onClick={() => handleStartCreate(1)}>
+                      <Plus size={14} className="btn-icon" /> {t('txt_add_item')}
+                    </button>
+                    <div className="detail-empty-hints">
+                      <span><kbd>/</kbd> {t('txt_search')}</span>
+                      <span><kbd>↑</kbd><kbd>↓</kbd> {t('txt_navigate')}</span>
+                      <span><kbd>F2</kbd> {t('txt_edit')}</span>
+                    </div>
+                  </div>
+                )
           )}
         </section>
       </div>
@@ -1445,7 +1259,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
         renameFolderName={renameFolderName}
         pendingDeleteFolder={pendingDeleteFolder}
         pendingDeleteSubfolderCount={pendingDeleteSubfolders.length}
-        deleteAllFoldersOpen={deleteAllFoldersOpen}
         repromptOpen={repromptOpen}
         repromptPassword={repromptPassword}
         deletePasskeyOpen={pendingDeletePasskeyIndex != null}
@@ -1503,8 +1316,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
         onRenameFolderNameChange={setRenameFolderName}
         onConfirmDeleteFolder={() => void confirmDeleteFolder()}
         onCancelDeleteFolder={() => setPendingDeleteFolder(null)}
-        onConfirmDeleteAllFolders={() => void confirmDeleteAllFolders()}
-        onCancelDeleteAllFolders={() => setDeleteAllFoldersOpen(false)}
         onConfirmReprompt={() => void verifyReprompt()}
         onCancelReprompt={() => {
           setRepromptOpen(false);
@@ -1513,6 +1324,21 @@ const folderName = useCallback((id: string | null | undefined): string => {
         onRepromptPasswordChange={setRepromptPassword}
         onConfirmDeletePasskey={confirmDeleteLoginPasskey}
         onCancelDeletePasskey={() => setPendingDeletePasskeyIndex(null)}
+      />
+      <ConfirmDialog
+        open={!!pendingDiscard}
+        title={t('txt_discard_changes')}
+        message={t('txt_unsaved_changes_message')}
+        confirmText={t('txt_discard')}
+        cancelText={t('txt_keep_editing')}
+        danger
+        onConfirm={() => {
+          const action = pendingDiscard;
+          setPendingDiscard(null);
+          cancelEdit();
+          action?.();
+        }}
+        onCancel={() => setPendingDiscard(null)}
       />
     </>
   );

@@ -1469,7 +1469,26 @@ Object.assign(es, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_delete_folder_with_subfolders": "¿Eliminar la carpeta \"{name}\" y sus {count} subcarpetas? Los elementos se moverán a Sin carpeta.",
   "txt_import_env": "Importar .env",
   "txt_copy_as_env": "Copiar como .env",
-  "txt_paste_env_content": "Pegue el contenido de un archivo .env. Cada KEY=VALUE se convierte en un campo oculto; los campos con el mismo nombre se actualizan."
+  "txt_paste_env_content": "Pegue el contenido de un archivo .env. Cada KEY=VALUE se convierte en un campo oculto; los campos con el mismo nombre se actualizan.",
+  "txt_more_actions": "Más acciones",
+  "txt_new_type_here": "Nuevo {type} aquí",
+  "txt_rename": "Cambiar nombre",
+  "txt_copy_username": "Copiar nombre de usuario",
+  "txt_copy_password": "Copiar contraseña",
+  "txt_new": "Nuevo",
+  "txt_all": "Todo",
+  "txt_selected_count": "{count} seleccionados",
+  "txt_no_matching_items": "No hay elementos coincidentes",
+  "txt_add_item": "Añadir elemento",
+  "txt_health": "Salud",
+  "txt_more": "Más",
+  "txt_vault": "Caja fuerte",
+  "txt_navigate": "Navegar",
+  "txt_vault_items_count": "{count} elementos en {folders} carpetas",
+  "txt_discard_changes": "¿Descartar cambios?",
+  "txt_unsaved_changes_message": "Este elemento tiene cambios sin guardar. Se perderán si continúa.",
+  "txt_discard": "Descartar",
+  "txt_keep_editing": "Seguir editando"
 });
 
 export default es;

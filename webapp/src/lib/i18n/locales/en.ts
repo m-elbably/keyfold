@@ -1548,7 +1548,26 @@ Object.assign(en, {
   "txt_delete_folder_with_subfolders": "Delete folder \"{name}\" and its {count} subfolders? Items inside will move to No Folder.",
   "txt_import_env": "Import .env",
   "txt_copy_as_env": "Copy as .env",
-  "txt_paste_env_content": "Paste the contents of a .env file. Each KEY=VALUE becomes a hidden field; existing fields with the same name are updated."
+  "txt_paste_env_content": "Paste the contents of a .env file. Each KEY=VALUE becomes a hidden field; existing fields with the same name are updated.",
+  "txt_more_actions": "More actions",
+  "txt_new_type_here": "New {type} here",
+  "txt_rename": "Rename",
+  "txt_copy_username": "Copy username",
+  "txt_copy_password": "Copy password",
+  "txt_new": "New",
+  "txt_all": "All",
+  "txt_selected_count": "{count} selected",
+  "txt_no_matching_items": "No matching items",
+  "txt_add_item": "Add item",
+  "txt_health": "Health",
+  "txt_more": "More",
+  "txt_vault": "Vault",
+  "txt_navigate": "Navigate",
+  "txt_vault_items_count": "{count} items in {folders} folders",
+  "txt_discard_changes": "Discard changes?",
+  "txt_unsaved_changes_message": "This item has unsaved changes. They will be lost if you continue.",
+  "txt_discard": "Discard",
+  "txt_keep_editing": "Keep editing"
 });
 
 export default en;

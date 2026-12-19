@@ -1469,7 +1469,26 @@ Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_delete_folder_with_subfolders": "Eliminare la cartella \"{name}\" e le sue {count} sottocartelle? Gli elementi verranno spostati in Nessuna cartella.",
   "txt_import_env": "Importa .env",
   "txt_copy_as_env": "Copia come .env",
-  "txt_paste_env_content": "Incolla il contenuto di un file .env. Ogni KEY=VALUE diventa un campo nascosto; i campi con lo stesso nome vengono aggiornati."
+  "txt_paste_env_content": "Incolla il contenuto di un file .env. Ogni KEY=VALUE diventa un campo nascosto; i campi con lo stesso nome vengono aggiornati.",
+  "txt_more_actions": "Altre azioni",
+  "txt_new_type_here": "Nuovo {type} qui",
+  "txt_rename": "Rinomina",
+  "txt_copy_username": "Copia nome utente",
+  "txt_copy_password": "Copia password",
+  "txt_new": "Nuovo",
+  "txt_all": "Tutti",
+  "txt_selected_count": "{count} selezionati",
+  "txt_no_matching_items": "Nessun elemento corrispondente",
+  "txt_add_item": "Aggiungi elemento",
+  "txt_health": "Salute",
+  "txt_more": "Altro",
+  "txt_vault": "Cassaforte",
+  "txt_navigate": "Naviga",
+  "txt_vault_items_count": "{count} elementi in {folders} cartelle",
+  "txt_discard_changes": "Annullare le modifiche?",
+  "txt_unsaved_changes_message": "Questo elemento ha modifiche non salvate. Andranno perse se continui.",
+  "txt_discard": "Annulla modifiche",
+  "txt_keep_editing": "Continua a modificare"
 });
 
 export default it;
