@@ -161,6 +161,8 @@ export const VAULT_SORT_STORAGE_KEY = 'nodewarden.vault.sort.v1';
 export const FOLDER_SORT_STORAGE_KEY = 'nodewarden.folder-sort.v1';
 export const MOBILE_LAYOUT_QUERY = '(max-width: 1180px)';
 export const VAULT_LIST_ROW_HEIGHT = 74;
+// Desktop table row pitch; keep in sync with the .vault-grid-drawer .list-item height in vault.css.
+export const VAULT_TABLE_ROW_HEIGHT = 53;
 export const VAULT_LIST_OVERSCAN = 10;
 
 export function getDuplicateDetectionOptions(): Array<{ value: DuplicateDetectionMode; label: string }> {
