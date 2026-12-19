@@ -262,12 +262,6 @@ h4 {
   filter: none;
 }
 
-.brand-wordmark,
-.standalone-brand-wordmark,
-.not-found-wordmark {
-  background: var(--text);
-}
-
 .topbar-actions {
   gap: 8px;
 }
@@ -1137,7 +1131,7 @@ textarea {
   }
 
   .standalone-brand-wordmark {
-    width: clamp(176px, 58vw, 244px);
+    font-size: 26px;
   }
 
   .field {
