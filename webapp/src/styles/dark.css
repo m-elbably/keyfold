@@ -110,8 +110,7 @@
   color: var(--muted-strong);
 }
 
-:root[data-theme='dark'] .input:disabled,
-:root[data-theme='dark'] .btn:disabled {
+:root[data-theme='dark'] .input:disabled {
   background: var(--panel-muted);
   border-color: var(--line-soft);
   color: color-mix(in srgb, var(--muted) 62%, transparent);

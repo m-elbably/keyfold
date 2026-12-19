@@ -208,7 +208,7 @@
 }
 
 .toolbar .btn.small {
-  @apply h-[32px] rounded-full text-xs;
+  @apply h-[32px] text-xs;
 }
 
 .duplicate-mode-select {
@@ -1449,6 +1449,10 @@ select.input.duplicate-mode-toolbar-select {
 .send-type-chips {
   @apply flex flex-wrap gap-1.5;
   margin-inline-end: auto;
+}
+
+.vault-grid-drawer .list-col > .list-head {
+  margin-bottom: 10px;
 }
 
 .vault-grid-drawer .list-head > .search-input {

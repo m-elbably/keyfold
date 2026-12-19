@@ -15,6 +15,7 @@ interface ConfirmDialogProps {
   danger?: boolean;
   hideCancel?: boolean;
   hideConfirm?: boolean;
+  /** Top-right close icon; shown unless explicitly set to false. */
   closeButton?: boolean;
   confirmDisabled?: boolean;
   cancelDisabled?: boolean;
@@ -216,7 +217,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
             </div>
           </>
         ) : null}
-        {props.closeButton && (
+        {props.closeButton !== false && (
           <button
             type="button"
             className="dialog-close-btn"
@@ -233,29 +234,33 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
         <h3 id={titleId} className="dialog-title">{props.open ? props.title : lastTitleRef.current}</h3>
         {hasMessage && <div id={messageId} className={`dialog-message ${props.variant === 'warning' ? 'warning' : ''}`}>{props.message}</div>}
         {props.children}
-        {!props.hideConfirm && (
-          <button
-            type="submit"
-            className={`btn ${props.danger ? 'btn-danger' : 'btn-primary'} dialog-btn`}
-            disabled={props.confirmDisabled}
-            data-dialog-confirm="true"
-          >
-            {props.confirmText || t('txt_yes')}
-          </button>
-        )}
-        {!props.hideCancel && (
-          <button
-            type="button"
-            className="btn btn-secondary dialog-btn"
-            disabled={props.cancelDisabled}
-            data-dialog-cancel="true"
-            onClick={() => {
-              if (props.cancelDisabled) return;
-              props.onCancel();
-            }}
-          >
-            {props.cancelText || t('txt_no')}
-          </button>
+        {(!props.hideConfirm || !props.hideCancel) && (
+          <div className="dialog-actions">
+          {!props.hideCancel && (
+            <button
+              type="button"
+              className="btn btn-secondary dialog-btn"
+              disabled={props.cancelDisabled}
+              data-dialog-cancel="true"
+              onClick={() => {
+                if (props.cancelDisabled) return;
+                props.onCancel();
+              }}
+            >
+              {props.cancelText || t('txt_no')}
+            </button>
+          )}
+          {!props.hideConfirm && (
+            <button
+              type="submit"
+              className={`btn ${props.danger ? 'btn-danger' : 'btn-primary'} dialog-btn`}
+              disabled={props.confirmDisabled}
+              data-dialog-confirm="true"
+            >
+              {props.confirmText || t('txt_yes')}
+            </button>
+          )}
+          </div>
         )}
         {props.afterActions}
       </form>

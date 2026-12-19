@@ -362,6 +362,26 @@
   overflow: hidden;
 }
 
+/* Form-style pages: one readable centered column; the stage keeps its scrollbar at the window edge. */
+.route-stage-centered > * {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.page-header {
+  padding: 6px 2px 14px;
+}
+
+.page-header h1 {
+  @apply m-0 text-[22px] font-extrabold leading-tight text-ink;
+  letter-spacing: -0.01em;
+}
+
+.route-stage-roomy > * {
+  max-width: 1200px;
+}
+
 .route-stage-log-fixed {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
@@ -548,4 +568,13 @@
   .account-menu-wrap {
     @apply hidden;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

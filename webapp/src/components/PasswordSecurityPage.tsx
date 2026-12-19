@@ -146,12 +146,11 @@ export default function PasswordSecurityPage(props: PasswordSecurityPageProps) {
                     <span className="password-security-password">{passwordVisible ? password : maskSecret(password)}</span>
                   </div>
                   <div className="password-security-item-actions">
-                    <button type="button" className="btn btn-secondary small" onClick={() => togglePasswordVisibility(item.cipherId)}>
+                    <button type="button" className="btn btn-secondary small icon-only" title={passwordVisible ? t('txt_hide') : t('txt_reveal')} aria-label={passwordVisible ? t('txt_hide') : t('txt_reveal')} onClick={() => togglePasswordVisibility(item.cipherId)}>
                       {passwordVisible ? <EyeOff size={14} className="btn-icon" /> : <Eye size={14} className="btn-icon" />}
-                      {passwordVisible ? t('txt_hide') : t('txt_reveal')}
                     </button>
-                    <Link href={`/vault?cipher=${encodeURIComponent(item.cipherId)}`} className="btn btn-secondary small password-security-open">
-                      <ExternalLink size={14} className="btn-icon" />{t('txt_password_security_jump')}
+                    <Link href={`/vault?cipher=${encodeURIComponent(item.cipherId)}`} className="btn btn-secondary small password-security-open icon-only" title={t('txt_password_security_jump')} aria-label={t('txt_password_security_jump')}>
+                      <ExternalLink size={14} className="btn-icon" />
                     </Link>
                   </div>
                 </article>;

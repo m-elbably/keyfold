@@ -629,37 +629,6 @@ export default function SettingsPage(props: SettingsPageProps) {
           {activeSection === 'masterPassword' && (
             <div className="settings-section-stack">
               <section className="settings-submodule">
-                <h3>{t('txt_change_master_password')}</h3>
-                <label className="field">
-                  <span>{t('txt_current_password')}</span>
-                  <input
-                    className="input"
-                    type="password"
-                    value={currentPassword}
-                    onInput={(e) => setCurrentPassword((e.currentTarget as HTMLInputElement).value)}
-                  />
-                </label>
-                <div className="settings-vertical-fields">
-                  <label className="field">
-                    <span>{t('txt_new_password')}</span>
-                    <input className="input" type="password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
-                  </label>
-                  <label className="field">
-                    <span>{t('txt_confirm_password')}</span>
-                    <input className="input" type="password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => void props.onChangePassword(currentPassword, newPassword, newPassword2)}
-                >
-                  <KeyRound size={14} className="btn-icon" />
-                  {t('txt_change_password')}
-                </button>
-              </section>
-
-              <section className="settings-submodule">
                 <label className="field">
                   <span>{t('txt_password_hint_optional')}</span>
                   <input
@@ -732,22 +701,20 @@ export default function SettingsPage(props: SettingsPageProps) {
                           {credential.prfStatus === 1 && (
                             <button
                               type="button"
-                              className="btn btn-secondary small"
+                              className="btn btn-secondary small icon-only" title={t('txt_enable_passkey_direct_unlock')} aria-label={t('txt_enable_passkey_direct_unlock')}
                               disabled={masterPasswordPromptSubmitting}
                               onClick={() => openMasterPasswordPrompt('enablePasskeyDirectUnlock', credential.id)}
                             >
                               <ShieldCheck size={14} className="btn-icon" />
-                              {t('txt_enable_passkey_direct_unlock')}
                             </button>
                           )}
                           <button
                             type="button"
-                            className="btn btn-danger small"
+                            className="btn btn-danger small icon-only" title={t('txt_delete')} aria-label={t('txt_delete')}
                             disabled={masterPasswordPromptSubmitting}
                             onClick={() => openMasterPasswordPrompt('deletePasskey', credential.id)}
                           >
                             <Trash2 size={14} className="btn-icon" />
-                            {t('txt_delete')}
                           </button>
                         </div>
                       </div>
@@ -755,6 +722,37 @@ export default function SettingsPage(props: SettingsPageProps) {
                   )}
                 </div>
               </section>
+              <section className="settings-submodule settings-danger-zone">
+                <h3>{t('txt_change_master_password')}</h3>
+                <label className="field">
+                  <span>{t('txt_current_password')}</span>
+                  <input
+                    className="input"
+                    type="password"
+                    value={currentPassword}
+                    onInput={(e) => setCurrentPassword((e.currentTarget as HTMLInputElement).value)}
+                  />
+                </label>
+                <div className="settings-vertical-fields">
+                  <label className="field">
+                    <span>{t('txt_new_password')}</span>
+                    <input className="input" type="password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
+                  </label>
+                  <label className="field">
+                    <span>{t('txt_confirm_password')}</span>
+                    <input className="input" type="password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => void props.onChangePassword(currentPassword, newPassword, newPassword2)}
+                >
+                  <KeyRound size={14} className="btn-icon" />
+                  {t('txt_change_password')}
+                </button>
+              </section>
+
             </div>
           )}
 
@@ -847,15 +845,18 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <KeyRound size={14} className="btn-icon" />
                     {t('txt_view_api_key')}
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setRotateApiKeyConfirmOpen(true)}
-                  >
-                    <RefreshCw size={14} className="btn-icon" />
-                    {t('txt_rotate_api_key')}
-                  </button>
                 </div>
+              </section>
+              <section className="settings-submodule settings-danger-zone">
+                <h3>{t('txt_rotate_api_key')}</h3>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => setRotateApiKeyConfirmOpen(true)}
+                >
+                  <RefreshCw size={14} className="btn-icon" />
+                  {t('txt_rotate_api_key')}
+                </button>
               </section>
             </div>
           )}
@@ -1160,13 +1161,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
                     <button
                       type="button"
-                      className="btn btn-danger small"
+                      className="btn btn-danger small icon-only" aria-label={t('txt_delete')}
                       disabled={twoFactorPasskeySubmitting || twoFactorPasskeys.length < 2}
                       title={twoFactorPasskeys.length < 2 ? t('txt_remove_last_passkey_hint') : t('txt_delete')}
                       onClick={() => void deleteTwoFactorPasskeyDialog(credential.id)}
                     >
                       <Trash2 size={14} className="btn-icon" />
-                      {t('txt_delete')}
                     </button>
                   </div>
                 ))}

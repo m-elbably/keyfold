@@ -75,28 +75,6 @@ function WebsiteRow(props: WebsiteRowProps) {
 
   return (
     <div className="website-row">
-      <div className="website-order-actions">
-        <button
-          type="button"
-          className="btn btn-secondary small website-order-btn"
-          title={t('txt_move_up')}
-          aria-label={t('txt_move_up')}
-          disabled={!props.canMoveUp}
-          onClick={() => props.onMove(props.index, props.index - 1)}
-        >
-          <ArrowUp size={14} className="btn-icon" />
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary small website-order-btn"
-          title={t('txt_move_down')}
-          aria-label={t('txt_move_down')}
-          disabled={!props.canMoveDown}
-          onClick={() => props.onMove(props.index, props.index + 1)}
-        >
-          <ArrowDown size={14} className="btn-icon" />
-        </button>
-      </div>
       <input
         className="input"
         value={props.uriEntry.uri}
@@ -116,16 +94,37 @@ function WebsiteRow(props: WebsiteRowProps) {
           </option>
         ))}
       </select>
+      <div className="website-order-actions">
+        <button
+          type="button"
+          className="btn btn-secondary small icon-only website-order-btn"
+          title={t('txt_move_up')}
+          aria-label={t('txt_move_up')}
+          disabled={!props.canMoveUp}
+          onClick={() => props.onMove(props.index, props.index - 1)}
+        >
+          <ArrowUp size={14} className="btn-icon" />
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary small icon-only website-order-btn"
+          title={t('txt_move_down')}
+          aria-label={t('txt_move_down')}
+          disabled={!props.canMoveDown}
+          onClick={() => props.onMove(props.index, props.index + 1)}
+        >
+          <ArrowDown size={14} className="btn-icon" />
+        </button>
+      </div>
       {props.canRemove && (
         <button
           type="button"
-          className="btn btn-secondary small website-remove-btn"
+          className="btn btn-secondary small icon-only website-remove-btn"
           title={t('txt_remove')}
           aria-label={t('txt_remove')}
           onClick={() => props.onRemove(props.index)}
         >
           <X size={14} className="btn-icon" />
-          {t('txt_remove')}
         </button>
       )}
     </div>
@@ -465,7 +464,7 @@ export default function VaultEditor(props: VaultEditorProps) {
                       </div>
                       <div className="kv-actions">
                         <button
-                          type="button"
+                          type="button" title={t('txt_remove')} aria-label={t('txt_remove')}
                           className="btn btn-secondary small"
                           disabled={props.busy}
                           onClick={() => props.onRequestDeleteLoginPasskey(index)}
@@ -681,14 +680,14 @@ export default function VaultEditor(props: VaultEditorProps) {
                   </div>
                   <div className="kv-actions">
                     <button
-                      type="button"
+                      type="button" title={formatDownloadLabel(attachmentId)} aria-label={formatDownloadLabel(attachmentId)}
                       className="btn btn-secondary small"
                       disabled={props.busy || removed || props.downloadingAttachmentKey === `${props.selectedCipher?.id || ''}:${attachmentId}`}
                       onClick={() => props.onDownloadAttachment(props.selectedCipher as Cipher, attachmentId)}
                     >
                       <Download size={14} className="btn-icon" /> {formatDownloadLabel(attachmentId)}
                     </button>
-                    <button type="button" className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>
+                    <button type="button" title={removed ? t('txt_cancel') : t('txt_remove')} aria-label={removed ? t('txt_cancel') : t('txt_remove')} className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>
                       <X size={14} className="btn-icon" />
                       {removed ? t('txt_cancel') : t('txt_remove')}
                     </button>
@@ -724,7 +723,7 @@ export default function VaultEditor(props: VaultEditorProps) {
                   </div>
                 </div>
                 <div className="kv-actions">
-                  <button type="button" className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onRemoveQueuedAttachment(index)}>
+                  <button type="button" title={t('txt_remove')} aria-label={t('txt_remove')} className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onRemoveQueuedAttachment(index)}>
                     <X size={14} className="btn-icon" />
                     {t('txt_remove')}
                   </button>
@@ -779,9 +778,8 @@ export default function VaultEditor(props: VaultEditorProps) {
                     />
                   )}
                 </div>
-                <button type="button" className="btn btn-secondary small custom-field-remove" onClick={() => props.onUpdateDraftCustomFields(props.draft.customFields.filter((_, i) => i !== originalIndex))}>
+                <button type="button" className="btn btn-secondary small icon-only custom-field-remove" title={t('txt_remove')} aria-label={t('txt_remove')} onClick={() => props.onUpdateDraftCustomFields(props.draft.customFields.filter((_, i) => i !== originalIndex))}>
                   <X size={14} className="btn-icon" />
-                  {t('txt_remove')}
                 </button>
               </div>
             </div>

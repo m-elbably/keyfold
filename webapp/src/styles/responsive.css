@@ -125,6 +125,11 @@
     @apply inline;
   }
 
+  /* The topbar already shows the page title on small screens. */
+  .page-header {
+    @apply hidden;
+  }
+
   .topbar-actions .user-chip,
   .topbar-actions > .btn:not(.mobile-sidebar-toggle):not(.mobile-lock-btn),
   .topbar-actions > .theme-switch-wrap {
