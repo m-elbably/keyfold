@@ -104,7 +104,7 @@ test('serializes the exact assertion shape emitted by Bitwarden common-webauthn'
 
 test('encodes success and error callbacks safely', () => {
   assert.equal(buildCallbackUrl('bitwarden://webauthn-callback', 'data', '{"id":"a+b"}'), 'bitwarden://webauthn-callback?data=%7B%22id%22%3A%22a%2Bb%22%7D');
-  assert.equal(buildCallbackUrl('bitwarden://webauthn-callback?source=nodewarden', 'error', 'Not allowed'), 'bitwarden://webauthn-callback?source=nodewarden&error=Not%20allowed');
+  assert.equal(buildCallbackUrl('bitwarden://webauthn-callback?source=keyfold', 'error', 'Not allowed'), 'bitwarden://webauthn-callback?source=keyfold&error=Not%20allowed');
 });
 
 test('HTML matches the fallback connector visual structure', async () => {

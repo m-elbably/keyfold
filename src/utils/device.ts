@@ -72,7 +72,9 @@ export function readKnownDeviceProbe(request: Request): { email: string | null; 
   return { email, deviceIdentifier };
 }
 
+export const ACTING_DEVICE_HEADER = 'X-Keyfold-Acting-Device-Id';
+
 export function readActingDeviceIdentifier(request: Request): string | null {
-  return normalizeDeviceIdentifier(request.headers.get('X-NodeWarden-Acting-Device-Id'));
+  return normalizeDeviceIdentifier(request.headers.get(ACTING_DEVICE_HEADER));
 }
 

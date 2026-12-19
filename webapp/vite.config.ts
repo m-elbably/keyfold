@@ -9,9 +9,9 @@ import { BRAND } from '../shared/brand';
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 
 function buildServiceWorkerSource(precacheUrls: string[], version: string): string {
-  return `const CACHE_VERSION = ${JSON.stringify(`nodewarden-pwa-${version}`)};
+  return `const CACHE_VERSION = ${JSON.stringify(`keyfold-pwa-${version}`)};
 const APP_SHELL_CACHE = \`\${CACHE_VERSION}-shell\`;
-const RUNTIME_CACHE = 'nodewarden-pwa-runtime-v1';
+const RUNTIME_CACHE = 'keyfold-pwa-runtime-v1';
 
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls, null, 2)};
 const CRITICAL_SHELL_URLS = ['/', '/index.html'];
@@ -36,7 +36,8 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key.startsWith('nodewarden-pwa-') && key.endsWith('-shell') && key !== APP_SHELL_CACHE)
+          // nodewarden-pwa-*: caches from before the rename.
+          .filter((key) => key.startsWith('nodewarden-pwa-') || (key.startsWith('keyfold-pwa-') && key.endsWith('-shell') && key !== APP_SHELL_CACHE))
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -154,7 +155,7 @@ async function cacheFirst(request) {
 async function matchLegacyRuntimeCache(request) {
   const keys = await caches.keys();
   for (const key of keys) {
-    if (key === RUNTIME_CACHE || !key.startsWith('nodewarden-pwa-') || !key.endsWith('-runtime')) continue;
+    if (key === RUNTIME_CACHE || !key.startsWith('keyfold-pwa-') || !key.endsWith('-runtime')) continue;
     const cache = await caches.open(key);
     const cached = await cache.match(request);
     if (cached) return cached;
@@ -201,7 +202,7 @@ function buildCacheVersion(isDemo: boolean, urls: string[]): string {
 
 function pwaServiceWorkerPlugin(isDemo: boolean): Plugin {
   return {
-    name: 'nodewarden-pwa-service-worker',
+    name: 'keyfold-pwa-service-worker',
     generateBundle(_, bundle) {
       const urls = new Set<string>([
         '/',
@@ -239,7 +240,7 @@ function pwaServiceWorkerPlugin(isDemo: boolean): Plugin {
 
 function searchIndexPolicyPlugin(isDemo: boolean): Plugin {
   return {
-    name: 'nodewarden-search-index-policy',
+    name: 'keyfold-search-index-policy',
     transformIndexHtml(rawHtml: string) {
       const html = rawHtml.replaceAll('%BRAND%', BRAND.name);
       if (isDemo) return html;
@@ -267,7 +268,7 @@ export default defineConfig(({ mode }) => {
     root: rootDir,
     plugins: [preact(), tailwindcss(), searchIndexPolicyPlugin(isDemo), pwaServiceWorkerPlugin(isDemo)],
     define: {
-      __NODEWARDEN_DEMO__: JSON.stringify(isDemo),
+      __KEYFOLD_DEMO__: JSON.stringify(isDemo),
     },
     resolve: {
       alias: {

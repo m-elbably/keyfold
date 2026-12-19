@@ -21,7 +21,7 @@ export type Locale =
 
 import { BRAND } from '../../../shared/brand';
 import enMessages from './i18n/locales/en';
-const LOCALE_STORAGE_KEY = 'nodewarden.locale';
+const LOCALE_STORAGE_KEY = 'keyfold.locale';
 
 type MessageTable = Record<string, string>;
 

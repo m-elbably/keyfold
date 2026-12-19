@@ -20,7 +20,7 @@ import {
 } from '@/lib/password-generator';
 import { generateSshKey, type GeneratedSshKey } from '@/lib/ssh-key-generator';
 
-const SETTINGS_KEY = 'nodewarden.passwordGenerator.settings.v2';
+const SETTINGS_KEY = 'keyfold.passwordGenerator.settings.v2';
 
 function readSettings(): GeneratorSettings {
   try {
@@ -28,7 +28,7 @@ function readSettings(): GeneratorSettings {
     if (current) return normalizeGeneratorSettings(JSON.parse(current));
 
     // Preserve compatible options for users upgrading from the original generator.
-    const legacy = JSON.parse(localStorage.getItem('nodewarden.passwordGenerator.settings.v1') || '{}');
+    const legacy = JSON.parse(localStorage.getItem('keyfold.passwordGenerator.settings.v1') || '{}');
     return normalizeGeneratorSettings(legacy);
   } catch {
     return defaultGeneratorSettings;

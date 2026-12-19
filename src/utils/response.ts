@@ -35,6 +35,7 @@ const DEFAULT_CORS_HEADERS = [
   'X-Request-Email',
   'X-Device-Identifier',
   'X-Device-Name',
+  'X-Keyfold-Web-Session',
   'X-NodeWarden-Web-Session',
 ];
 

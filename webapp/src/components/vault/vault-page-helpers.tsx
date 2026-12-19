@@ -157,7 +157,7 @@ export function getCreateTypeOptions(): TypeOption[] {
   ];
 }
 
-export const VAULT_SORT_STORAGE_KEY = 'nodewarden.vault.sort.v1';
+export const VAULT_SORT_STORAGE_KEY = 'keyfold.vault.sort.v1';
 export const MOBILE_LAYOUT_QUERY = '(max-width: 1180px)';
 
 export function getDuplicateDetectionOptions(): Array<{ value: DuplicateDetectionMode; label: string }> {
