@@ -5,12 +5,12 @@
     accessTokenTtlSeconds: 7200,
     // Refresh sessions use a reusable opaque token with a sliding idle lifetime.
     // 刷新会话使用可复用的随机令牌，并按客户端采用滑动空闲期限。
-    refreshTokenWebSlidingTtlMs: 30 * 24 * 60 * 60 * 1000,
-    refreshTokenDefaultSlidingTtlMs: 30 * 24 * 60 * 60 * 1000,
-    refreshTokenMobileSlidingTtlMs: 90 * 24 * 60 * 60 * 1000,
+    refreshTokenWebSlidingTtlMs: 7 * 24 * 60 * 60 * 1000,
+    refreshTokenDefaultSlidingTtlMs: 14 * 24 * 60 * 60 * 1000,
+    refreshTokenMobileSlidingTtlMs: 14 * 24 * 60 * 60 * 1000,
     // Hard upper bound for one login session, regardless of sliding refreshes.
     // 单次登录会话的绝对最长寿命，不因滑动续期突破该上限。
-    refreshTokenAbsoluteTtlMs: 365 * 24 * 60 * 60 * 1000,
+    refreshTokenAbsoluteTtlMs: 30 * 24 * 60 * 60 * 1000,
     // Refresh token random byte length.
     // 刷新令牌随机字节长度。
     refreshTokenRandomBytes: 32,
@@ -33,10 +33,10 @@
   rateLimit: {
     // Max failed login attempts before temporary lock.
     // 触发临时锁定前允许的最大登录失败次数。
-    loginMaxAttempts: 10,
+    loginMaxAttempts: 5,
     // Login lock duration in minutes.
     // 登录锁定时长（分钟）。
-    loginLockoutMinutes: 2,
+    loginLockoutMinutes: 15,
     // Authenticated API request budget per user per minute (all reads & writes combined).
     // 认证 API 每用户每分钟请求配额（读写合计）。
     apiRequestsPerMinute: 200,
