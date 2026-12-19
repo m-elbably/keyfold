@@ -9,6 +9,7 @@ import {
   MOBILE_LAYOUT_QUERY,
   VAULT_LIST_OVERSCAN,
   VAULT_LIST_ROW_HEIGHT,
+  VAULT_TABLE_ROW_HEIGHT,
   cardListSubtitle,
   FOLDER_SORT_STORAGE_KEY,
   VAULT_SORT_STORAGE_KEY,
@@ -33,7 +34,7 @@ import {
 } from '@/components/vault/vault-page-helpers';
 import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
 import { computeSshFingerprint, generateDefaultSshKeyMaterial } from '@/lib/ssh';
-import { ChevronLeft } from 'lucide-preact';
+import { ChevronLeft, X } from 'lucide-preact';
 import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -120,6 +121,8 @@ export default function VaultPage(props: VaultPageProps) {
   const [repromptApprovedCipherId, setRepromptApprovedCipherId] = useState<string | null>(null);
   const [pendingDeletePasskeyIndex, setPendingDeletePasskeyIndex] = useState<number | null>(null);
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
+  // Must match the row pitch in CSS: cards on mobile, table rows on desktop.
+  const rowHeight = isMobileLayout ? VAULT_LIST_ROW_HEIGHT : VAULT_TABLE_ROW_HEIGHT;
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
@@ -276,17 +279,12 @@ export default function VaultPage(props: VaultPageProps) {
   }, [selectedCipherId]);
 
   useEffect(() => {
-    if (!isMobileLayout) {
-      setMobilePanel('list');
-      setMobileSidebarOpen(false);
-      return;
-    }
     if (isEditing) {
       setMobilePanel('edit');
     } else if (!selectedCipherId) {
       setMobilePanel('list');
     }
-  }, [isMobileLayout, isEditing, selectedCipherId]);
+  }, [isEditing, selectedCipherId]);
 
   useEffect(() => {
     if (searchComposing) return;
@@ -539,7 +537,7 @@ export default function VaultPage(props: VaultPageProps) {
       setRepromptApprovedCipherId(null);
       setShowPassword(false);
       setHiddenFieldVisibleMap({});
-      if (isMobileLayout) setMobilePanel('detail');
+      setMobilePanel('detail');
       setMobileSidebarOpen(false);
       pendingFocusCipherIdRef.current = null;
       if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
@@ -560,24 +558,24 @@ export default function VaultPage(props: VaultPageProps) {
     if (!selectedCipherId || !filteredCipherIds.has(selectedCipherId)) {
       setSelectedCipherId(filteredCiphers[0].id);
     }
-  }, [filteredCiphers, filteredCipherIds, selectedCipherId, isCreating, isMobileLayout]);
+  }, [filteredCiphers, filteredCipherIds, selectedCipherId, isCreating]);
 
   const selectedCipher = useMemo(() => cipherById.get(selectedCipherId) || null, [cipherById, selectedCipherId]);
   const virtualRange = useMemo(() => {
     if (!filteredCiphers.length) {
       return { start: 0, end: 0, padTop: 0, padBottom: 0 };
     }
-    const viewport = Math.max(listViewportHeight, VAULT_LIST_ROW_HEIGHT * 8);
-    const visibleCount = Math.ceil(viewport / VAULT_LIST_ROW_HEIGHT);
-    const start = Math.max(0, Math.floor(listScrollTop / VAULT_LIST_ROW_HEIGHT) - VAULT_LIST_OVERSCAN);
+    const viewport = Math.max(listViewportHeight, rowHeight * 8);
+    const visibleCount = Math.ceil(viewport / rowHeight);
+    const start = Math.max(0, Math.floor(listScrollTop / rowHeight) - VAULT_LIST_OVERSCAN);
     const end = Math.min(filteredCiphers.length, start + visibleCount + VAULT_LIST_OVERSCAN * 2);
     return {
       start,
       end,
-      padTop: start * VAULT_LIST_ROW_HEIGHT,
-      padBottom: Math.max(0, (filteredCiphers.length - end) * VAULT_LIST_ROW_HEIGHT),
+      padTop: start * rowHeight,
+      padBottom: Math.max(0, (filteredCiphers.length - end) * rowHeight),
     };
-  }, [filteredCiphers.length, listScrollTop, listViewportHeight]);
+  }, [filteredCiphers.length, listScrollTop, listViewportHeight, rowHeight]);
   const visibleCiphers = useMemo(
     () => filteredCiphers.slice(virtualRange.start, virtualRange.end),
     [filteredCiphers, virtualRange.start, virtualRange.end]
@@ -646,11 +644,11 @@ const folderName = useCallback((id: string | null | undefined): string => {
   }, [cipherMetaById]);
 
   const handleListScroll = useCallback((top: number): void => {
-    const bucket = Math.floor(Math.max(0, top) / VAULT_LIST_ROW_HEIGHT);
+    const bucket = Math.floor(Math.max(0, top) / rowHeight);
     if (bucket === listScrollBucketRef.current) return;
     listScrollBucketRef.current = bucket;
     setListScrollTop(top);
-  }, []);
+  }, [rowHeight]);
 
   const startCreate = useCallback((type: number): void => {
     setDraft(createEmptyDraft(type));
@@ -663,10 +661,10 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setLocalError('');
     setAttachmentQueue([]);
     setRemovedAttachmentIds({});
-    if (isMobileLayout) setMobilePanel('edit');
+    setMobilePanel('edit');
     setMobileSidebarOpen(false);
     if (type === 5) void seedSshDefaults();
-  }, [isMobileLayout]);
+  }, []);
 
   const startEdit = useCallback((): void => {
     if (!selectedCipher) return;
@@ -678,12 +676,12 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setLocalError('');
     setAttachmentQueue([]);
     setRemovedAttachmentIds({});
-    if (isMobileLayout) setMobilePanel('edit');
+    setMobilePanel('edit');
     setMobileSidebarOpen(false);
-  }, [selectedCipher, isMobileLayout]);
+  }, [selectedCipher]);
 
   const cancelEdit = useCallback((): void => {
-    const returnToDetail = isMobileLayout && !isCreating && !!selectedCipher;
+    const returnToDetail = !isCreating && !!selectedCipher;
     setDraft(null);
     setIsEditing(false);
     setIsCreating(false);
@@ -693,8 +691,8 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setAttachmentQueue([]);
     setRemovedAttachmentIds({});
     setPendingDeletePasskeyIndex(null);
-    if (isMobileLayout) setMobilePanel(returnToDetail ? 'detail' : 'list');
-  }, [isMobileLayout, isCreating, selectedCipher]);
+    setMobilePanel(returnToDetail ? 'detail' : 'list');
+  }, [isCreating, selectedCipher]);
 
   const updateDraft = useCallback((patch: Partial<VaultDraft>): void => {
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -857,7 +855,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
       setLocalError('');
       setAttachmentQueue([]);
       setRemovedAttachmentIds({});
-      if (isMobileLayout) setMobilePanel('detail');
+      setMobilePanel('detail');
     } catch {
       // The action layer already shows the user-facing error toast.
     } finally {
@@ -872,7 +870,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
       await props.onDelete(pendingDelete);
       setPendingDelete(null);
       cancelEdit();
-      if (isMobileLayout) setMobilePanel('list');
+      setMobilePanel('list');
     } catch {
       // The action layer already shows the user-facing error toast.
     } finally {
@@ -884,7 +882,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setBusy(true);
     try {
       await props.onRestore([cipher.id]);
-      if (isMobileLayout && selectedCipherId === cipher.id) {
+      if (selectedCipherId === cipher.id) {
         setMobilePanel('list');
       }
     } catch {
@@ -1037,7 +1035,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
     try {
       await props.onArchive(pendingArchive);
       setPendingArchive(null);
-      if (isMobileLayout && selectedCipherId === pendingArchive.id) {
+      if (selectedCipherId === pendingArchive.id) {
         setMobilePanel('list');
       }
     } catch {
@@ -1184,9 +1182,23 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setRepromptApprovedCipherId(null);
     setShowPassword(false);
     setHiddenFieldVisibleMap({});
-    if (isMobileLayout) setMobilePanel('detail');
+    setMobilePanel('detail');
     setMobileSidebarOpen(false);
-  }, [isEditing, isCreating, cancelEdit, isMobileLayout]);
+  }, [isEditing, isCreating, cancelEdit]);
+  const closeDetailPanel = useCallback(() => {
+    if (isEditing) cancelEdit();
+    else setMobilePanel('list');
+  }, [isEditing, cancelEdit]);
+  useEffect(() => {
+    if (mobilePanel !== 'detail') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('.dialog-mask')) return;
+      setMobilePanel('list');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mobilePanel]);
   const handleCloseMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
   const handleOpenDeleteAllFolders = useCallback(() => setDeleteAllFoldersOpen(true), []);
   const handleOpenCreateFolder = useCallback((parent?: Folder) => {
@@ -1209,18 +1221,25 @@ const folderName = useCallback((id: string | null | undefined): string => {
 
   return (
     <>
-      <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
-        {isMobileLayout && (
+      <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : 'vault-grid-drawer'}`}>
+        <div
+          className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
+          onClick={handleMobileSidebarMaskClick}
+        />
+        {!isMobileLayout && (
+          // Clicking outside closes the drawer, except while editing so unsaved changes are kept.
           <div
-            className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
-            onClick={handleMobileSidebarMaskClick}
+            className={`vault-drawer-mask ${mobilePanel !== 'list' ? 'open' : ''}`}
+            onClick={() => {
+              if (!isEditing) setMobilePanel('list');
+            }}
           />
         )}
         <VaultSidebar
           folders={props.folders}
           sidebarFilter={sidebarFilter}
           busy={busy}
-          isMobileLayout={isMobileLayout}
+          isMobileLayout
           mobileSidebarOpen={mobileSidebarOpen}
           folderSortMode={folderSortMode}
           folderSortMenuOpen={folderSortMenuOpen}
@@ -1250,7 +1269,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
           visibleCiphers={visibleCiphers}
           duplicateGroupIndexById={duplicateGroupIndexById}
           virtualRange={virtualRange}
-          selectedCipherId={selectedCipherId}
+          selectedCipherId={mobilePanel === 'list' ? '' : selectedCipherId}
           selectedMap={selectedMap}
           sidebarFilter={sidebarFilter}
           isMobileLayout={isMobileLayout}
@@ -1282,19 +1301,28 @@ const folderName = useCallback((id: string | null | undefined): string => {
           onScroll={handleListScroll}
           onToggleSelected={handleToggleSelected}
           onSelectCipher={handleSelectCipher}
+          onOpenFolders={() => setMobileSidebarOpen(true)}
+          folderName={folderName}
           listSubtitle={listSubtitle}
         />
 
-        <section className={`detail-col ${isMobileLayout ? 'mobile-detail-sheet' : ''} ${isMobileLayout && mobilePanel !== 'list' ? 'open' : ''}`}>
+        <section
+          className={`detail-col ${isMobileLayout ? 'mobile-detail-sheet' : 'vault-drawer'} ${mobilePanel !== 'list' ? 'open' : ''}`}
+          aria-hidden={mobilePanel === 'list'}
+        >
+          {!isMobileLayout && mobilePanel !== 'list' && (
+            <div className="vault-drawer-head">
+              <button type="button" className="btn btn-secondary small topbar-icon-btn" aria-label={t('txt_close')} title={t('txt_close')} onClick={closeDetailPanel}>
+                <X size={15} className="btn-icon" />
+              </button>
+            </div>
+          )}
           {isMobileLayout && mobilePanel !== 'list' && (
             <div className="mobile-panel-head">
               <button
                 type="button"
                 className="btn btn-secondary small mobile-panel-back"
-                onClick={() => {
-                  if (isEditing) cancelEdit();
-                  else setMobilePanel('list');
-                }}
+                onClick={closeDetailPanel}
               >
                 <ChevronLeft size={14} className="btn-icon" />
                 {t('txt_back')}
