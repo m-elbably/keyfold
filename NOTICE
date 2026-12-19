@@ -1,0 +1,11 @@
+Keyfold
+
+Keyfold is a modified version of NodeWarden
+(https://github.com/shuaiplus/NodeWarden), which is licensed under the
+GNU Lesser General Public License, version 3. Keyfold is distributed under
+the same license; see LICENSE.
+
+Modifications include, among others: a folder tree explorer for the web vault,
+cascading rename and delete of nested folders, .env import and export for
+custom fields, a reworked design system, and the Keyfold name and mark.
+The full list of changes is recorded in this repository's version history.

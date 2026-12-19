@@ -56,10 +56,6 @@
   .standalone-title-row {
     padding-inline: 68px;
   }
-
-  .standalone-footer {
-    @apply text-xs leading-[1.4];
-  }
 }
 
 @media (max-width: 1180px) {

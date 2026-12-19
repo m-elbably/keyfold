@@ -19,6 +19,7 @@ export type Locale =
   | 'ja'
   | 'ar';
 
+import { BRAND } from '../../../shared/brand';
 import enMessages from './i18n/locales/en';
 const LOCALE_STORAGE_KEY = 'nodewarden.locale';
 
@@ -129,8 +130,10 @@ export async function initI18n(): Promise<void> {
 
 export function t(key: string, params?: I18nParams): string {
   const template = activeMessages[key] ?? key;
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ''));
+  if (!template.includes('{')) return template;
+  // {brand} is always available so locale strings never hard-code the product name.
+  const values: I18nParams = { brand: BRAND.name, ...params };
+  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 }
 
 export function translateServerError(message: string | null | undefined, fallback: string): string {
@@ -250,7 +253,7 @@ export function translateServerError(message: string | null | undefined, fallbac
     'WebDAV server URL is required': 'txt_backup_error_webdav_url_required',
     'WebDAV server URL must start with http:// or https://': 'txt_backup_error_webdav_url_protocol',
     'WebDAV username is required': 'txt_backup_error_webdav_username_required',
-    'Secure browser cryptography is unavailable. Open NodeWarden over HTTPS in a supported browser.': 'txt_web_crypto_unavailable',
+    'Secure browser cryptography is unavailable. Open this vault over HTTPS in a supported browser.': 'txt_web_crypto_unavailable',
     'masterPasswordHash is required': 'txt_server_error_master_password_hash_required',
     'masterPasswordHash or userVerificationToken is required': 'txt_server_error_master_password_or_verification_required',
   }[normalized];

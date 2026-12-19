@@ -7,6 +7,7 @@ import ThemeSwitch from '@/components/ThemeSwitch';
 import type { AppMainRoutesProps } from '@/components/AppMainRoutes';
 import { t } from '@/lib/i18n';
 import type { Profile } from '@/lib/types';
+import { BRAND } from '@shared/brand';
 
 interface AppAuthenticatedShellProps {
   profile: Profile | null;
@@ -94,8 +95,8 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
       <div className="app-shell">
         <header className="topbar">
           <div className="brand">
-            <img src="/nodewarden-logo.svg" alt="NodeWarden logo" className="brand-logo" />
-            <span className="brand-wordmark" role="img" aria-label="NodeWarden" />
+            <img src="/brand-mark.svg" alt="" className="brand-logo" />
+            <span className="brand-wordmark">{BRAND.name}</span>
             <span className="mobile-page-title">{props.currentPageTitle}</span>
           </div>
           <nav className="top-nav" aria-label={t('txt_menu')}>
