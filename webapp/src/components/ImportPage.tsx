@@ -3,7 +3,7 @@ import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { createPortal } from 'preact/compat';
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
 import { BlobReader, Uint8ArrayWriter, ZipReader, configure as configureZipJs } from '@zip.js/zip.js';
-import { Download, FileUp } from 'lucide-preact';
+import { Download, FileUp, X } from 'lucide-preact';
 import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
 import type { CiphersImportPayload } from '@/lib/api/vault';
 import {
@@ -956,11 +956,11 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
           <section className="dialog-card import-summary-dialog" role="dialog" aria-modal="true" aria-label={t('txt_import_success')}>
             <button
               type="button"
-              className="import-summary-close"
+              className="dialog-close-btn"
               onClick={() => setImportSummary(null)}
               aria-label={t('txt_close')}
             >
-              X
+              <X size={18} />
             </button>
             <h3 className="dialog-title">{t('txt_import_success')}</h3>
             <div className="dialog-message">{t('txt_import_success_number_of_items', { count: importSummary.totalItems })}</div>

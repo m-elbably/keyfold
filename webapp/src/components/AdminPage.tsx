@@ -44,6 +44,12 @@ export default function AdminPage(props: AdminPageProps) {
     return status || '-';
   };
 
+  const statusPill = (status: string) => {
+    const normalized = String(status || '').toLowerCase();
+    const tone = normalized === 'active' ? 'ok' : normalized === 'banned' ? 'bad' : 'neutral';
+    return <span className={`status-pill ${tone}`}>{statusText(status)}</span>;
+  };
+
   const normalizeToggleableStatus = (status: string): 'active' | 'banned' | null => {
     const normalized = String(status || '').toLowerCase();
     if (normalized === 'active' || normalized === 'banned') return normalized;
@@ -75,7 +81,7 @@ export default function AdminPage(props: AdminPageProps) {
               <th>{t('txt_name')}</th>
               <th>{t('txt_role')}</th>
               <th>{t('txt_status')}</th>
-              <th>{t('txt_actions')}</th>
+              <th className="table-actions-head">{t('txt_actions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -85,13 +91,15 @@ export default function AdminPage(props: AdminPageProps) {
                 <tr key={user.id}>
                 <td data-label={t('txt_email')}>{user.email}</td>
                 <td data-label={t('txt_name')}>{user.name || t('txt_dash')}</td>
-                <td data-label={t('txt_role')}>{roleText(user.role)}</td>
-                <td data-label={t('txt_status')}>{statusText(user.status)}</td>
+                <td data-label={t('txt_role')}>
+                  <span className={`status-pill ${String(user.role).toLowerCase() === 'admin' ? 'accent' : 'neutral'}`}>{roleText(user.role)}</span>
+                </td>
+                <td data-label={t('txt_status')}>{statusPill(user.status)}</td>
                 <td data-label={t('txt_actions')}>
-                  <div className="actions">
+                  <div className="actions table-row-actions">
                     <button
                       type="button"
-                      className="btn btn-secondary"
+                      className="btn btn-secondary small icon-only" title={user.status === 'active' ? t('txt_ban') : t('txt_unban')} aria-label={user.status === 'active' ? t('txt_ban') : t('txt_unban')}
                       disabled={user.id === props.currentUserId || !toggleableStatus}
                       onClick={() => {
                         if (!toggleableStatus) return;
@@ -99,12 +107,10 @@ export default function AdminPage(props: AdminPageProps) {
                       }}
                     >
                       {user.status === 'active' ? <UserX size={14} className="btn-icon" /> : <UserCheck size={14} className="btn-icon" />}
-                      {user.status === 'active' ? t('txt_ban') : t('txt_unban')}
                     </button>
                     {user.role !== 'admin' && (
-                      <button type="button" className="btn btn-danger" onClick={() => void props.onDeleteUser(user.id)}>
+                      <button type="button" className="btn btn-danger small icon-only" title={t('txt_delete')} aria-label={t('txt_delete')} onClick={() => void props.onDeleteUser(user.id)}>
                         <Trash2 size={14} className="btn-icon" />
-                        {t('txt_delete')}
                       </button>
                     )}
                   </div>
@@ -170,26 +176,26 @@ export default function AdminPage(props: AdminPageProps) {
               <th>{t('txt_code')}</th>
               <th>{t('txt_status')}</th>
               <th>{t('txt_expires_at')}</th>
-              <th className="invite-actions-head">{t('txt_actions')}</th>
+              <th className="table-actions-head">{t('txt_actions')}</th>
             </tr>
           </thead>
           <tbody>
             {pagedInvites.map((invite) => (
               <tr key={invite.code}>
                 <td data-label={t('txt_code')}>{invite.code}</td>
-                <td data-label={t('txt_status')}>{statusText(invite.status)}</td>
+                <td data-label={t('txt_status')}>{statusPill(invite.status)}</td>
                 <td data-label={t('txt_expires_at')}>{formatExpiresAt(invite.expiresAt)}</td>
                 <td data-label={t('txt_actions')}>
-                  <div className="actions invite-row-actions">
+                  <div className="actions table-row-actions">
                     <button
                       type="button"
-                      className="btn btn-secondary"
+                      className="btn btn-secondary small icon-only" title={t('txt_copy_link')} aria-label={t('txt_copy_link')}
                       onClick={() => void copyTextToClipboard(invite.inviteLink || '', { successMessage: t('txt_link_copied') })}
                     >
-                      <Clipboard size={14} className="btn-icon" /> {t('txt_copy_link')}
+                      <Clipboard size={14} className="btn-icon" />
                     </button>
-                    <button type="button" className="btn btn-danger" onClick={() => void props.onDeleteInvite(invite.code)}>
-                      <Trash2 size={14} className="btn-icon" /> {t('txt_delete')}
+                    <button type="button" className="btn btn-danger small icon-only" title={t('txt_delete')} aria-label={t('txt_delete')} onClick={() => void props.onDeleteInvite(invite.code)}>
+                      <Trash2 size={14} className="btn-icon" />
                     </button>
                   </div>
                 </td>
@@ -211,6 +217,7 @@ export default function AdminPage(props: AdminPageProps) {
             )}
           </tbody>
         </table>
+        {totalPages > 1 && (
         <div className="actions admin-pagination invite-pagination">
           <button type="button" className="btn btn-secondary small" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
             <ChevronLeft size={14} className="btn-icon" />
@@ -222,6 +229,7 @@ export default function AdminPage(props: AdminPageProps) {
             <ChevronRight size={14} className="btn-icon" />
           </button>
         </div>
+        )}
       </section>
     </div>
   );

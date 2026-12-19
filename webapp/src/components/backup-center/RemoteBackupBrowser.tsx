@@ -120,23 +120,27 @@ export function RemoteBackupBrowser(props: RemoteBackupBrowserProps) {
                     </span>
                     <div className="actions backup-browser-actions">
                       {item.isDirectory ? (
-                        <button type="button" className="btn btn-secondary small" onClick={() => props.onShowPath(item.path)}>
+                        <button type="button" className="btn btn-secondary small icon-only" title={t('txt_backup_remote_open')} aria-label={t('txt_backup_remote_open')} onClick={() => props.onShowPath(item.path)}>
                           <FolderOpen size={14} className="btn-icon" />
-                          {t('txt_backup_remote_open')}
                         </button>
                       ) : isZipCandidate(item) ? (
                         <>
-                          <button type="button" className="btn btn-secondary small" disabled={props.disableWhileBusy || props.downloadingRemotePath === item.path} onClick={() => props.onDownload(item.path)}>
+                          <button
+                            type="button"
+                            className={`btn btn-secondary small ${props.downloadingRemotePath === item.path ? '' : 'icon-only'}`}
+                            title={getDownloadLabel(item.path)}
+                            aria-label={getDownloadLabel(item.path)}
+                            disabled={props.disableWhileBusy || props.downloadingRemotePath === item.path}
+                            onClick={() => props.onDownload(item.path)}
+                          >
                             <Download size={14} className="btn-icon" />
                             {getDownloadLabel(item.path)}
                           </button>
-                          <button type="button" className="btn btn-primary small" disabled={props.disableWhileBusy || props.restoringRemotePath === item.path} onClick={() => props.onRestore(item.path)}>
+                          <button type="button" className="btn btn-primary small icon-only" title={props.restoringRemotePath === item.path ? t('txt_backup_restoring') : t('txt_backup_remote_restore')} aria-label={props.restoringRemotePath === item.path ? t('txt_backup_restoring') : t('txt_backup_remote_restore')} disabled={props.disableWhileBusy || props.restoringRemotePath === item.path} onClick={() => props.onRestore(item.path)}>
                             <RotateCcw size={14} className="btn-icon" />
-                            {props.restoringRemotePath === item.path ? t('txt_backup_restoring') : t('txt_backup_remote_restore')}
                           </button>
-                          <button type="button" className="btn btn-danger small" disabled={props.disableWhileBusy || props.deletingRemotePath === item.path} onClick={() => props.onPromptDelete(item.path)}>
+                          <button type="button" className="btn btn-danger small icon-only" title={props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')} aria-label={props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')} disabled={props.disableWhileBusy || props.deletingRemotePath === item.path} onClick={() => props.onPromptDelete(item.path)}>
                             <Trash2 size={14} className="btn-icon" />
-                            {props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')}
                           </button>
                         </>
                       ) : null}

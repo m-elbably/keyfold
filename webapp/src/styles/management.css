@@ -632,9 +632,6 @@
 
 .settings-category-panel {
   @apply min-w-0;
-  width: 50%;
-  min-width: 700px;
-  max-width: 50%;
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -684,6 +681,20 @@
 .settings-category-panel > .settings-section-stack > .settings-submodule:only-child {
   border-bottom: 0;
   padding-bottom: 0;
+}
+
+.settings-submodule.settings-danger-zone {
+  @apply mt-5 rounded-xl border p-4;
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: color-mix(in srgb, var(--danger) 4%, var(--panel));
+}
+
+.settings-submodule.settings-danger-zone:last-child {
+  padding-bottom: 16px;
+}
+
+.settings-danger-zone h3 {
+  color: var(--danger);
 }
 
 .two-step-recovery-warning {
@@ -1656,7 +1667,13 @@
 
 .create-menu-item:hover {
   background: #f1f5f9;
-  transform: translateX(2px);
+}
+
+/* The desktop trigger sits at the right edge of the toolbar, so open the menu leftwards. */
+.desktop-create-menu-wrap .create-menu {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  transform-origin: top right;
 }
 
 .website-row {
@@ -1907,7 +1924,7 @@
 }
 
 .authorized-devices-col-device {
-  width: 26%;
+  width: 30%;
 }
 
 .authorized-devices-col-type {
@@ -1919,15 +1936,15 @@
 }
 
 .authorized-devices-col-date {
-  width: 11%;
+  width: 13%;
 }
 
 .authorized-devices-col-trust {
-  width: 11%;
+  width: 13%;
 }
 
 .authorized-devices-col-actions {
-  width: 26%;
+  width: 14%;
 }
 
 .authorized-device-checkbox {
@@ -1951,6 +1968,22 @@
   flex: 0 0 auto;
   padding-inline: 8px;
   white-space: nowrap;
+}
+
+/* Desktop rows show icon buttons (label in the tooltip); the mobile card layout keeps the text. */
+@media (min-width: 1181px) {
+  .authorized-devices-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .authorized-devices-actions .btn-icon {
+    margin: 0;
+  }
+
+  .device-action-label {
+    display: none;
+  }
 }
 
 .input.small {

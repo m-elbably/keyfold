@@ -38,6 +38,11 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
   const routeAnimationKey = props.isImportRoute ? props.importRoute : props.location;
   const isDomainRulesRoute = props.location === '/settings/domain-rules';
   const isLogRoute = props.location === '/logs';
+  // Table pages open straight on their toolbar (no page title) and get the wider column.
+  const isTableRoute = isLogRoute || props.location === '/sends' || props.location.startsWith('/vault');
+  // Domain rules and password security already open with their own title block.
+  const showPageHeader = !isTableRoute && !isDomainRulesRoute && props.location !== '/security/password-health';
+  const isRoomyRoute = isTableRoute || props.location === '/backup' || props.location === DEVICE_MANAGEMENT_ROUTE || props.location === LEGACY_DEVICE_MANAGEMENT_ROUTE;
   const isAdmin = isAdminProfile(props.profile);
   const deviceManagementActive = props.location === DEVICE_MANAGEMENT_ROUTE || props.location === LEGACY_DEVICE_MANAGEMENT_ROUTE;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -163,7 +168,12 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
         </header>
         <div className="app-main">
           <main className="content">
-            <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''}`}>
+            <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''} route-stage-centered ${isRoomyRoute ? 'route-stage-roomy' : ''}`}>
+              {showPageHeader && (
+                <header className="page-header">
+                  <h1>{props.currentPageTitle}</h1>
+                </header>
+              )}
               <AppMainRoutes {...props.mainRoutesProps} />
             </div>
           </main>
