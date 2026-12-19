@@ -181,6 +181,37 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                   <span>{props.folderName(props.selectedCipher.folderId)}</span>
                 </div>
               </div>
+              <div className="detail-toolbar" role="toolbar" aria-label={t('txt_more_actions')}>
+                {isDeleted ? (
+                  <button type="button" className="btn btn-secondary small" onClick={() => void props.onRestore(props.selectedCipher)}>
+                    <RotateCcw size={14} className="btn-icon" /> {t('txt_restore')}
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="btn btn-primary small" onClick={props.onStartEdit}>
+                      <Pencil size={14} className="btn-icon" /> {t('txt_edit')}
+                    </button>
+                    {isArchived ? (
+                      <button type="button" className="btn btn-secondary small icon-only" title={t('txt_unarchive')} aria-label={t('txt_unarchive')} onClick={() => void props.onUnarchive(props.selectedCipher)}>
+                        <RotateCcw size={14} className="btn-icon" />
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-secondary small icon-only" title={t('txt_archive')} aria-label={t('txt_archive')} onClick={() => void props.onArchive(props.selectedCipher)}>
+                        <Archive size={14} className="btn-icon" />
+                      </button>
+                    )}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-danger small icon-only"
+                  title={isDeleted ? t('txt_delete_permanently') : t('txt_delete')}
+                  aria-label={isDeleted ? t('txt_delete_permanently') : t('txt_delete')}
+                  onClick={() => props.onDelete(props.selectedCipher)}
+                >
+                  <Trash2 size={14} className="btn-icon" />
+                </button>
+              </div>
             </div>
             {isArchived && <div className="list-badge archive-badge">{t('txt_archived')}</div>}
           </div>
@@ -566,33 +597,6 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
             </div>
           )}
 
-          <div className="detail-actions">
-            <div className="actions">
-              {isDeleted ? (
-                <button type="button" className="btn btn-secondary" onClick={() => void props.onRestore(props.selectedCipher)}>
-                  <RotateCcw size={14} className="btn-icon" /> {t('txt_restore')}
-                </button>
-              ) : (
-                <>
-                  <button type="button" className="btn btn-secondary" onClick={props.onStartEdit}>
-                    <Pencil size={14} className="btn-icon" /> {t('txt_edit')}
-                  </button>
-                  {isArchived ? (
-                    <button type="button" className="btn btn-secondary" onClick={() => void props.onUnarchive(props.selectedCipher)}>
-                      <RotateCcw size={14} className="btn-icon" /> {t('txt_unarchive')}
-                    </button>
-                  ) : (
-                    <button type="button" className="btn btn-secondary" onClick={() => void props.onArchive(props.selectedCipher)}>
-                      <Archive size={14} className="btn-icon" /> {t('txt_archive')}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-            <button type="button" className="btn btn-danger" onClick={() => props.onDelete(props.selectedCipher)}>
-              <Trash2 size={14} className="btn-icon" /> {isDeleted ? t('txt_delete_permanently') : t('txt_delete')}
-            </button>
-          </div>
         </>
       )}
       <PasswordHistoryDialog

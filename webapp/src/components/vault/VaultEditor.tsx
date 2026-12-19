@@ -827,7 +827,7 @@ export default function VaultEditor(props: VaultEditorProps) {
         <div className="actions">
           <button type="button" className="btn btn-primary" disabled={props.busy} onClick={props.onSave}>
             <CheckCheck size={14} className="btn-icon" />
-            {t('txt_confirm')}
+            {t('txt_save')}
           </button>
           <button type="button" className="btn btn-secondary" disabled={props.busy} onClick={props.onCancel}>
             <X size={14} className="btn-icon" />
