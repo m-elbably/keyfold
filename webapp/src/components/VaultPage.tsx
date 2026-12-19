@@ -37,6 +37,7 @@ import { computeSshFingerprint, generateDefaultSshKeyMaterial } from '@/lib/ssh'
 import { ChevronLeft, X } from 'lucide-preact';
 import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { folderDescendants, renamedPath } from '@/lib/folder-tree';
 
 interface VaultPageProps {
   ciphers: Cipher[];
@@ -60,7 +61,7 @@ interface VaultPageProps {
   onVerifyMasterPassword: (email: string, password: string) => Promise<void>;
   onNotify: (type: 'success' | 'error' | 'warning', text: string) => void;
   onCreateFolder: (name: string) => Promise<void>;
-  onRenameFolder: (folderId: string, name: string) => Promise<void>;
+  onRenameFolder: (folderId: string, name: string, children?: Array<{ id: string; name: string }>) => Promise<void>;
   onDeleteFolder: (folderId: string) => Promise<void>;
   onBulkDeleteFolders: (folderIds: string[]) => Promise<void>;
   onDownloadAttachment: (cipher: Cipher, attachmentId: string) => Promise<void>;
@@ -110,6 +111,10 @@ export default function VaultPage(props: VaultPageProps) {
   const [pendingRenameFolder, setPendingRenameFolder] = useState<Folder | null>(null);
   const [renameFolderName, setRenameFolderName] = useState('');
   const [pendingDeleteFolder, setPendingDeleteFolder] = useState<Folder | null>(null);
+  const pendingDeleteSubfolders = useMemo(
+    () => (pendingDeleteFolder ? folderDescendants(props.folders, pendingDeleteFolder.decName || pendingDeleteFolder.name || '') : []),
+    [pendingDeleteFolder, props.folders]
+  );
   const [deleteAllFoldersOpen, setDeleteAllFoldersOpen] = useState(false);
   const [totpLive, setTotpLive] = useState<TotpCodeResult | null>(null);
   const [hiddenFieldVisibleMap, setHiddenFieldVisibleMap] = useState<Record<number, boolean>>({});
@@ -982,8 +987,10 @@ const folderName = useCallback((id: string | null | undefined): string => {
     if (!pendingDeleteFolder) return;
     setBusy(true);
     try {
-      await props.onDeleteFolder(pendingDeleteFolder.id);
-      if (sidebarFilter.kind === 'folder' && sidebarFilter.folderId === pendingDeleteFolder.id) {
+      const subfolderIds = pendingDeleteSubfolders.map((folder) => folder.id);
+      if (subfolderIds.length) await props.onBulkDeleteFolders([pendingDeleteFolder.id, ...subfolderIds]);
+      else await props.onDeleteFolder(pendingDeleteFolder.id);
+      if (sidebarFilter.kind === 'folder' && [pendingDeleteFolder.id, ...subfolderIds].includes(sidebarFilter.folderId || '')) {
         setSidebarFilter({ kind: 'all' });
       }
       setPendingDeleteFolder(null);
@@ -1003,7 +1010,14 @@ const folderName = useCallback((id: string | null | undefined): string => {
     }
     setBusy(true);
     try {
-      await props.onRenameFolder(pendingRenameFolder.id, nextName);
+      const oldPath = pendingRenameFolder.decName || pendingRenameFolder.name || '';
+      const children = oldPath && oldPath !== nextName
+        ? folderDescendants(props.folders, oldPath).map((folder) => ({
+          id: folder.id,
+          name: renamedPath(folder.decName || folder.name || '', oldPath, nextName),
+        }))
+        : [];
+      await props.onRenameFolder(pendingRenameFolder.id, nextName, children);
       setPendingRenameFolder(null);
       setRenameFolderName('');
     } catch {
@@ -1430,6 +1444,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
         renameFolderOpen={!!pendingRenameFolder}
         renameFolderName={renameFolderName}
         pendingDeleteFolder={pendingDeleteFolder}
+        pendingDeleteSubfolderCount={pendingDeleteSubfolders.length}
         deleteAllFoldersOpen={deleteAllFoldersOpen}
         repromptOpen={repromptOpen}
         repromptPassword={repromptPassword}

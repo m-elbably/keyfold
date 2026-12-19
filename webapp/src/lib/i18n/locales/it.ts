@@ -1456,7 +1456,7 @@ const it: Record<string, string> = {
   "txt_auth_request_missing_public_key": "Manca una chiave pubblica nella richiesta di accesso del dispositivo",
   "txt_ip_address": "Indirizzo IP",
   "txt_create_subfolder": "Crea sottocartella",
-  "txt_nested_folder_help": "Usa / per annidare le cartelle, ad esempio Lavoro/Posta. Crea prima la cartella principale. Rinominare una cartella non rinomina le sue sottocartelle.",
+  "txt_nested_folder_help": "Usa / per annidare le cartelle, ad esempio Lavoro/Posta. Crea prima la cartella principale. Rinominando una cartella vengono rinominate anche le sue sottocartelle.",
 };
 
 Object.assign(it, {
@@ -1465,6 +1465,11 @@ Object.assign(it, {
 
 Object.assign(it, { "txt_password_security_last_checked": "Ultimo controllo: {value}" });
 Object.assign(it, { "txt_no_password_risks_in_filter": "Nessun rischio password in questa categoria" });
-Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
+  "txt_delete_folder_with_subfolders": "Eliminare la cartella \"{name}\" e le sue {count} sottocartelle? Gli elementi verranno spostati in Nessuna cartella.",
+  "txt_import_env": "Importa .env",
+  "txt_copy_as_env": "Copia come .env",
+  "txt_paste_env_content": "Incolla il contenuto di un file .env. Ogni KEY=VALUE diventa un campo nascosto; i campi con lo stesso nome vengono aggiornati."
+});
 
 export default it;

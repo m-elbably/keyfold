@@ -1456,7 +1456,7 @@ const sv: Record<string, string> = {
   "txt_auth_request_missing_public_key": "Inloggningsförfrågan för enhet saknar en offentlig nyckel",
   "txt_ip_address": "IP-adress",
   "txt_create_subfolder": "Skapa undermapp",
-  "txt_nested_folder_help": "Använd / för att skapa nästlade mappar, t.ex. Arbete/E-post. Skapa först den överordnade mappen. Att byta namn på en mapp ändrar inte namnen på dess undermappar.",
+  "txt_nested_folder_help": "Använd / för att skapa nästlade mappar, t.ex. Arbete/E-post. Skapa först den överordnade mappen. När du byter namn på en mapp byts även namnen på dess undermappar.",
 };
 
 Object.assign(sv, {
@@ -1465,6 +1465,11 @@ Object.assign(sv, {
 
 Object.assign(sv, { "txt_password_security_last_checked": "Senast kontrollerad: {value}" });
 Object.assign(sv, { "txt_no_password_risks_in_filter": "Inga lösenordsrisker i denna kategori" });
-Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused" });
+Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
+  "txt_delete_folder_with_subfolders": "Ta bort mappen \"{name}\" och dess {count} undermappar? Objekten flyttas till Ingen mapp.",
+  "txt_import_env": "Importera .env",
+  "txt_copy_as_env": "Kopiera som .env",
+  "txt_paste_env_content": "Klistra in innehållet i en .env-fil. Varje KEY=VALUE blir ett dolt fält; fält med samma namn uppdateras."
+});
 
 export default sv;

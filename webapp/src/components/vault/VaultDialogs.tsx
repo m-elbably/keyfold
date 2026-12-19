@@ -1,5 +1,6 @@
 import ConfirmDialog from '@/components/ConfirmDialog';
 import type { CustomFieldType, Folder } from '@/lib/types';
+import { folderPickerOptions } from '@/lib/folder-tree';
 import { getFieldTypeOptions, toBooleanFieldValue } from '@/components/vault/vault-page-helpers';
 import { t } from '@/lib/i18n';
 
@@ -23,6 +24,7 @@ interface VaultDialogsProps {
   renameFolderOpen: boolean;
   renameFolderName: string;
   pendingDeleteFolder: Folder | null;
+  pendingDeleteSubfolderCount: number;
   deleteAllFoldersOpen: boolean;
   repromptOpen: boolean;
   repromptPassword: string;
@@ -173,10 +175,8 @@ export default function VaultDialogs(props: VaultDialogsProps) {
           <span>{t('txt_folder')}</span>
           <select className="input" value={props.moveFolderId} onInput={(e) => props.onMoveFolderIdChange((e.currentTarget as HTMLSelectElement).value)}>
             <option value="__none__">{t('txt_no_folder')}</option>
-            {props.folders.map((folder) => (
-              <option key={folder.id} value={folder.id}>
-                {folder.decName || folder.name || folder.id}
-              </option>
+            {folderPickerOptions(props.folders).map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
             ))}
           </select>
         </label>
@@ -221,7 +221,13 @@ export default function VaultDialogs(props: VaultDialogsProps) {
       <ConfirmDialog
         open={!!props.pendingDeleteFolder}
         title={t('txt_delete_folder')}
-        message={t('txt_delete_folder_message', { name: props.pendingDeleteFolder?.decName || props.pendingDeleteFolder?.name || props.pendingDeleteFolder?.id || '' })}
+        message={t(
+          props.pendingDeleteSubfolderCount ? 'txt_delete_folder_with_subfolders' : 'txt_delete_folder_message',
+          {
+            name: props.pendingDeleteFolder?.decName || props.pendingDeleteFolder?.name || props.pendingDeleteFolder?.id || '',
+            count: props.pendingDeleteSubfolderCount,
+          }
+        )}
         confirmText={t('txt_delete')}
         cancelText={t('txt_cancel')}
         danger
