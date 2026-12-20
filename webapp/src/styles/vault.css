@@ -1413,11 +1413,181 @@ select.input.duplicate-mode-toolbar-select {
   color: var(--primary);
 }
 
-.textarea.env-import-textarea {
-  min-height: 220px;
+.dialog-card.env-dialog {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+  height: min(760px, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  text-align: start;
+}
+
+/* .env editor: a transparent textarea over a highlighted copy, with a line-number gutter.
+   Both layers must share font, size, line height and padding, or the caret drifts. */
+.env-editor {
+  --env-line: 21px;
+  --tok-key: var(--primary);
+  --tok-string: #15803d;
+  --tok-keyword: #9333ea;
+  flex: 1;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+:root[data-theme='dark'] .env-editor {
+  --tok-string: #4ade80;
+  --tok-keyword: #c084fc;
+}
+
+.env-editor:focus-within {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+}
+
+.env-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-muted);
+}
+
+.env-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.env-editor-gutter,
+.env-editor-highlight,
+.env-editor-code textarea {
   font-family: var(--font-mono);
   font-size: 13px;
+  line-height: var(--env-line);
+  tab-size: 2;
+}
+
+.env-editor-gutter {
+  overflow: hidden;
+  min-width: 44px;
+  padding: 10px 8px 10px 4px;
+  border-inline-end: 1px solid var(--line-soft);
+  color: var(--muted);
+  text-align: end;
+  user-select: none;
+}
+
+.env-editor-gutter .current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.env-editor-gutter .invalid {
+  color: var(--danger);
+}
+
+.env-editor-code {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.env-editor-highlight,
+.env-editor-code textarea {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
   white-space: pre;
+  text-align: start;
+}
+
+.env-editor-highlight {
+  overflow: hidden;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.env-editor-highlight > div > div,
+.env-editor-gutter > div > div {
+  height: var(--env-line);
+}
+
+.env-editor-code textarea {
+  overflow: auto;
+  resize: none;
+  outline: none;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--text);
+  /* Beat the global (and dark) textarea:focus rules: a fill would hide the colors behind,
+     and the whole editor shows focus instead of the textarea. */
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.env-editor-code textarea::selection {
+  /* Chrome paints selected text in its own color, which would show through over masked values. */
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  background: color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.env-editor-code textarea::placeholder {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
+}
+
+.tok-key { color: var(--tok-key); font-weight: 600; }
+.tok-keyword { color: var(--tok-keyword); }
+.tok-string { color: var(--tok-string); }
+.tok-punct, .tok-comment { color: var(--muted); }
+.tok-comment { font-style: italic; }
+.tok-duplicate { background: color-mix(in srgb, var(--warning) 22%, transparent); border-radius: 3px; }
+
+.tok-invalid {
+  color: var(--danger);
+  text-decoration: wavy underline;
+  text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent);
+}
+
+.env-editor-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-muted);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.env-editor-status-end {
+  display: flex;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+
+.env-change.added { color: var(--success); }
+.env-change.changed { color: var(--warning); }
+.env-change.removed { color: var(--danger); font-weight: 600; }
+
+.env-editor-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  color: var(--warning);
+  font-size: 13px;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .env-import-error {

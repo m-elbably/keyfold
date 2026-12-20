@@ -9,6 +9,8 @@ interface ConfirmDialogProps {
   title: ComponentChildren;
   message?: string;
   variant?: 'default' | 'warning';
+  /** Extra class on the card, e.g. to size it. */
+  className?: string;
   showIcon?: boolean;
   confirmText?: string;
   cancelText?: string;
@@ -193,7 +195,7 @@ export default function ConfirmDialog(props: ConfirmDialogProps) {
     >
       <form
         ref={cardRef}
-        className={`dialog-card ${props.variant === 'warning' ? 'warning' : ''} ${props.open && !closing ? 'open' : ''} ${closing ? 'closing' : ''}`}
+        className={`dialog-card ${props.className || ''} ${props.variant === 'warning' ? 'warning' : ''} ${props.open && !closing ? 'open' : ''} ${closing ? 'closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
