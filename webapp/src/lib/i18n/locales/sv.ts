@@ -1487,7 +1487,24 @@ Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_unsaved_changes_message": "Objektet har osparade ändringar. De försvinner om du fortsätter.",
   "txt_discard": "Ignorera",
   "txt_keep_editing": "Fortsätt redigera",
-  "txt_select_a_send": "Välj en Send"
+  "txt_select_a_send": "Välj en Send",
+  "txt_types": "Typer",
+  "txt_password_health": "Lösenordshälsa",
+  "txt_search_everything": "Sök överallt",
+  "txt_palette_placeholder": "Sök objekt, mappar, sidor och åtgärder…",
+  "txt_items": "Objekt",
+  "txt_pages": "Sidor",
+  "txt_new_type": "Ny: {type}",
+  "txt_item_history_empty": "Inga tidigare versioner än. Varje gång du sparar objektet sparas den ersatta versionen här.",
+  "txt_item_history_saved": "Sparad {time}",
+  "txt_item_history_differs": "Skiljer sig från nuvarande: {fields}",
+  "txt_item_history_same": "Samma som nuvarande",
+  "txt_item_history_this_version": "Denna version",
+  "txt_item_history_current": "Nuvarande",
+  "txt_restore_version_confirm": "Ersätta det nuvarande objektet med denna version? Den nuvarande versionen finns kvar i historiken.",
+  "txt_version_restored": "Versionen har återställts",
+  "txt_item_history_load_failed": "Det gick inte att läsa in objektets historik",
+  "txt_restore_version_failed": "Det gick inte att återställa denna version"
 });
 
 export default sv;

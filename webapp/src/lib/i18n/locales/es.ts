@@ -1487,7 +1487,24 @@ Object.assign(es, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_unsaved_changes_message": "Este elemento tiene cambios sin guardar. Se perderán si continúa.",
   "txt_discard": "Descartar",
   "txt_keep_editing": "Seguir editando",
-  "txt_select_a_send": "Selecciona un Send"
+  "txt_select_a_send": "Selecciona un Send",
+  "txt_types": "Tipos",
+  "txt_password_health": "Salud de contraseñas",
+  "txt_search_everything": "Buscar en todo",
+  "txt_palette_placeholder": "Busca elementos, carpetas, páginas y acciones…",
+  "txt_items": "Elementos",
+  "txt_pages": "Páginas",
+  "txt_new_type": "Nuevo: {type}",
+  "txt_item_history_empty": "Aún no hay versiones anteriores. Cada vez que guardes este elemento, la versión reemplazada se conservará aquí.",
+  "txt_item_history_saved": "Guardado {time}",
+  "txt_item_history_differs": "Difiere de la actual: {fields}",
+  "txt_item_history_same": "Igual que la actual",
+  "txt_item_history_this_version": "Esta versión",
+  "txt_item_history_current": "Actual",
+  "txt_restore_version_confirm": "¿Reemplazar el elemento actual por esta versión? La versión actual queda en el historial.",
+  "txt_version_restored": "Versión restaurada",
+  "txt_item_history_load_failed": "No se pudo cargar el historial del elemento",
+  "txt_restore_version_failed": "No se pudo restaurar esta versión"
 });
 
 export default es;

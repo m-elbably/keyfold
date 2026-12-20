@@ -10,7 +10,8 @@ import {
 const APP_HTML_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
+  // Preact sets style props through the CSSOM, which CSP does not restrict, so no 'unsafe-inline'.
+  "style-src 'self'",
   "img-src 'self' data:",
   "connect-src 'self' https://api.pwnedpasswords.com",
   "font-src 'self'",
@@ -18,6 +19,10 @@ const APP_HTML_CSP = [
   "form-action 'self'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
+  // No code writes HTML strings into the DOM, so the browser refuses any that try. The one
+  // policy, 'keyfold' (webapp/src/lib/trusted-script-url.ts), only signs same-origin worker URLs.
+  "require-trusted-types-for 'script'",
+  "trusted-types keyfold",
 ].join('; ');
 
 const CORS_METHODS ='GET, POST, PUT, DELETE, PATCH, OPTIONS';

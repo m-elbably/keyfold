@@ -3,6 +3,7 @@ import { useEffect } from 'preact/hooks';
 import { Link, Route, Switch } from 'wouter';
 import { ArrowUpDown, Cloud, FileClock, Globe2, LogOut, Settings as SettingsIcon, Shield, ShieldCheck, ShieldUser } from 'lucide-preact';
 import type { ImportAttachmentFile, ImportResultSummary } from '@/components/ImportPage';
+import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import LoadingState from '@/components/LoadingState';
 import type { AdminBackupImportResponse, AdminBackupRunResponse, AdminBackupSettings, RemoteBackupBrowserResponse } from '@/lib/api/backup';
 import type { AuditLogFilters } from '@/lib/api/admin';
@@ -83,7 +84,7 @@ export interface AppMainRoutesProps {
     attachments?: ImportAttachmentFile[]
   ) => Promise<ImportResultSummary>;
   onExport: (request: ExportRequest) => Promise<void>;
-  onCreateVaultItem: (draft: VaultDraft, attachments?: File[]) => Promise<void>;
+  onCreateVaultItem: (draft: VaultDraft, attachments?: File[]) => Promise<string | void>;
   onUpdateVaultItem: (cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[] }) => Promise<void>;
   onDeleteVaultItem: (cipher: Cipher) => Promise<void>;
   onArchiveVaultItem: (cipher: Cipher) => Promise<void>;
@@ -101,6 +102,8 @@ export interface AppMainRoutesProps {
   onDeleteFolder: (folderId: string) => Promise<void>;
   onBulkDeleteFolders: (folderIds: string[]) => Promise<void>;
   onDownloadVaultAttachment: (cipher: Cipher, attachmentId: string) => Promise<void>;
+  onLoadVaultItemVersions: (cipher: Cipher) => Promise<VaultItemVersion[]>;
+  onRestoreVaultItemVersion: (cipher: Cipher, versionId: string) => Promise<void>;
   downloadingAttachmentKey: string;
   attachmentDownloadPercent: number | null;
   uploadingAttachmentName: string;
@@ -279,6 +282,8 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             onDeleteFolder={props.onDeleteFolder}
             onBulkDeleteFolders={props.onBulkDeleteFolders}
             onDownloadAttachment={props.onDownloadVaultAttachment}
+            onLoadVersions={props.onLoadVaultItemVersions}
+            onRestoreVersion={props.onRestoreVaultItemVersion}
             downloadingAttachmentKey={props.downloadingAttachmentKey}
             attachmentDownloadPercent={props.attachmentDownloadPercent}
             uploadingAttachmentName={props.uploadingAttachmentName}

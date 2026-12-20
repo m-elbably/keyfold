@@ -1487,7 +1487,24 @@ Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_unsaved_changes_message": "В элементе есть несохранённые изменения. Если продолжить, они будут потеряны.",
   "txt_discard": "Отменить",
   "txt_keep_editing": "Продолжить редактирование",
-  "txt_select_a_send": "Выберите Send"
+  "txt_select_a_send": "Выберите Send",
+  "txt_types": "Типы",
+  "txt_password_health": "Надёжность паролей",
+  "txt_search_everything": "Поиск по всему",
+  "txt_palette_placeholder": "Поиск элементов, папок, страниц и действий…",
+  "txt_items": "Элементы",
+  "txt_pages": "Страницы",
+  "txt_new_type": "Создать: {type}",
+  "txt_item_history_empty": "Ранних версий пока нет. При каждом сохранении элемента заменённая версия сохраняется здесь.",
+  "txt_item_history_saved": "Сохранено {time}",
+  "txt_item_history_differs": "Отличается от текущей: {fields}",
+  "txt_item_history_same": "Совпадает с текущей",
+  "txt_item_history_this_version": "Эта версия",
+  "txt_item_history_current": "Текущая",
+  "txt_restore_version_confirm": "Заменить текущий элемент этой версией? Текущая версия останется в истории.",
+  "txt_version_restored": "Версия восстановлена",
+  "txt_item_history_load_failed": "Не удалось загрузить историю элемента",
+  "txt_restore_version_failed": "Не удалось восстановить эту версию"
 });
 
 export default ru;

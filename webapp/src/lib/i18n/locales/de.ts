@@ -1487,7 +1487,24 @@ Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_pass
   "txt_unsaved_changes_message": "Dieser Eintrag hat ungespeicherte Änderungen. Sie gehen verloren, wenn Sie fortfahren.",
   "txt_discard": "Verwerfen",
   "txt_keep_editing": "Weiter bearbeiten",
-  "txt_select_a_send": "Send auswählen"
+  "txt_select_a_send": "Send auswählen",
+  "txt_types": "Typen",
+  "txt_password_health": "Passwortzustand",
+  "txt_search_everything": "Alles durchsuchen",
+  "txt_palette_placeholder": "Einträge, Ordner, Seiten und Aktionen suchen…",
+  "txt_items": "Einträge",
+  "txt_pages": "Seiten",
+  "txt_new_type": "Neu: {type}",
+  "txt_item_history_empty": "Noch keine früheren Versionen. Bei jedem Speichern wird die ersetzte Version hier aufbewahrt.",
+  "txt_item_history_saved": "Gespeichert {time}",
+  "txt_item_history_differs": "Abweichend von aktuell: {fields}",
+  "txt_item_history_same": "Wie aktuell",
+  "txt_item_history_this_version": "Diese Version",
+  "txt_item_history_current": "Aktuell",
+  "txt_restore_version_confirm": "Aktuellen Eintrag durch diese Version ersetzen? Die aktuelle Version bleibt im Verlauf.",
+  "txt_version_restored": "Version wiederhergestellt",
+  "txt_item_history_load_failed": "Verlauf konnte nicht geladen werden",
+  "txt_restore_version_failed": "Diese Version konnte nicht wiederhergestellt werden"
 });
 
 export default de;

@@ -1,4 +1,6 @@
 import type { Send } from './types';
+import vaultWorkerUrl from '../workers/vault-decrypt.worker.ts?worker&url';
+import { trustedScriptUrl } from './trusted-script-url';
 import type { DecryptSendsArgs, DecryptVaultCoreArgs, DecryptVaultCoreResult } from './vault-decrypt';
 
 type WorkerSuccess<T> = { id: number; ok: true; result: T };
@@ -12,7 +14,7 @@ const pending = new Map<number, { resolve: (value: any) => void; reject: (error:
 function getWorker(): Worker | null {
   if (typeof Worker === 'undefined') return null;
   if (worker) return worker;
-  worker = new Worker(new URL('../workers/vault-decrypt.worker.ts', import.meta.url), { type: 'module' });
+  worker = new Worker(trustedScriptUrl(vaultWorkerUrl), { type: 'module' });
   worker.addEventListener('message', (event: MessageEvent<WorkerResponse<unknown>>) => {
     const message = event.data;
     const job = pending.get(message.id);
