@@ -56,21 +56,27 @@ function resolveInitialLocale(): Locale {
     // ignore storage errors
   }
   if (typeof navigator !== 'undefined') {
-    const langs = Array.isArray(navigator.languages) ? navigator.languages : [navigator.language];
-    for (const lang of langs) {
-      const normalized = String(lang || '').toLowerCase();
-      if (normalized === 'zh-tw' || normalized === 'zh-hk' || normalized === 'zh-mo' || normalized.includes('hant')) return 'zh-TW';
-      if (normalized.startsWith('zh')) return 'zh-CN';
-      if (normalized.startsWith('ru')) return 'ru';
-      if (normalized.startsWith('es')) return 'es';
-      if (normalized.startsWith('fi')) return 'fi';
-      if (normalized.startsWith('de')) return 'de';
-      if (normalized.startsWith('fr')) return 'fr';
-      if (normalized.startsWith('it')) return 'it';
-      if (normalized.startsWith('sv')) return 'sv';
-      if (normalized.startsWith('ja')) return 'ja';
-      if (normalized.startsWith('ar')) return 'ar';
-    }
+    return localeFromLanguages(Array.isArray(navigator.languages) ? navigator.languages : [navigator.language]);
+  }
+  return 'en';
+}
+
+// First browser language we support wins, so en-US before ar stays English.
+export function localeFromLanguages(langs: readonly (string | undefined)[]): Locale {
+  for (const lang of langs) {
+    const normalized = String(lang || '').toLowerCase();
+    if (normalized.startsWith('en')) return 'en';
+    if (normalized === 'zh-tw' || normalized === 'zh-hk' || normalized === 'zh-mo' || normalized.includes('hant')) return 'zh-TW';
+    if (normalized.startsWith('zh')) return 'zh-CN';
+    if (normalized.startsWith('ru')) return 'ru';
+    if (normalized.startsWith('es')) return 'es';
+    if (normalized.startsWith('fi')) return 'fi';
+    if (normalized.startsWith('de')) return 'de';
+    if (normalized.startsWith('fr')) return 'fr';
+    if (normalized.startsWith('it')) return 'it';
+    if (normalized.startsWith('sv')) return 'sv';
+    if (normalized.startsWith('ja')) return 'ja';
+    if (normalized.startsWith('ar')) return 'ar';
   }
   return 'en';
 }
