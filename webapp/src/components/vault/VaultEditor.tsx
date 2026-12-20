@@ -4,7 +4,8 @@ import { ArrowDown, ArrowUp, CheckCheck, Download, FileCode2, ListPlus, Papercli
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
-import { envFieldsText, parseDotenv, replaceEnvFields } from '@/lib/dotenv';
+import { envFieldChanges, envFieldsText, parseDotenv, replaceEnvFields } from '@/lib/dotenv';
+import EnvEditor, { EnvChangeSummary } from '@/components/vault/EnvEditor';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { folderPickerOptions } from '@/lib/folder-tree';
@@ -145,6 +146,7 @@ export default function VaultEditor(props: VaultEditorProps) {
   const [envDialog, setEnvDialog] = useState<{ mode: 'import' | 'bulk'; text: string } | null>(null);
   const envText = envDialog?.text || '';
   const bulkResult = envDialog?.mode === 'bulk' ? replaceEnvFields(props.draft.customFields, envText) : null;
+  const envChanges = envDialog?.mode === 'bulk' ? envFieldChanges(props.draft.customFields, envText) : null;
   function applyEnv(): void {
     if (bulkResult) {
       if (bulkResult.invalid.length) return;
@@ -786,17 +788,17 @@ export default function VaultEditor(props: VaultEditorProps) {
           confirmText={envDialog?.mode === 'bulk' ? t('txt_apply') : t('txt_import')}
           cancelText={t('txt_cancel')}
           showIcon={false}
+          className="env-dialog"
           confirmDisabled={bulkResult ? bulkResult.invalid.length > 0 : !envText.trim()}
           onConfirm={applyEnv}
           onCancel={() => setEnvDialog(null)}
         >
-          <textarea
-            className="input textarea env-import-textarea"
-            spellcheck={false}
-            autoComplete="off"
+          <EnvEditor
+            label={envDialog?.mode === 'bulk' ? t('txt_bulk_edit') : t('txt_import_env')}
             placeholder={'API_KEY=...\nDATABASE_URL="postgres://..."'}
             value={envText}
-            onInput={(e) => setEnvDialog({ mode: envDialog?.mode || 'import', text: (e.currentTarget as HTMLTextAreaElement).value })}
+            onChange={(text) => setEnvDialog({ mode: envDialog?.mode || 'import', text })}
+            status={envChanges && <EnvChangeSummary changes={envChanges} />}
           />
           {!!bulkResult?.invalid.length && (
             <p className="env-import-error" role="alert">{t('txt_env_line_invalid', { line: bulkResult.invalid[0] })}</p>

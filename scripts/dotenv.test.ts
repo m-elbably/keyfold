@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { envFieldsText, parseDotenv, replaceEnvFields, toDotenv } from '../webapp/src/lib/dotenv';
+import { duplicateKeys, envFieldChanges, envFieldsText, parseDotenv, replaceEnvFields, scanDotenv, toDotenv } from '../webapp/src/lib/dotenv';
 
 test('parses comments, export, quotes and escapes', () => {
   const text = [
@@ -55,4 +55,26 @@ test('bulk edit replaces text and hidden fields and keeps the rest', () => {
   ]);
   // Unchanged text gives back the same fields.
   assert.deepEqual(replaceEnvFields(fields, text).fields.map((f) => f.label), ['REGION', 'API_KEY', 'GONE', 'DEBUG', 'Security question']);
+});
+
+test('scan marks each line for the editor', () => {
+  const scan = scanDotenv('# note\nA=1\n\nB="x\ny"\nbad\nA=2');
+  assert.deepEqual(scan.kinds, ['comment', 'pair', 'blank', 'pair', 'continued', 'invalid', 'pair']);
+  assert.deepEqual(scan.pairs.map((p) => p.line), [1, 3, 6]);
+  assert.deepEqual(duplicateKeys(scan.pairs), ['A']);
+});
+
+test('change summary compares bulk text with the fields', () => {
+  const fields = [
+    { type: 0, label: 'KEEP', value: '1' },
+    { type: 1, label: 'EDIT', value: 'old' },
+    { type: 1, label: 'DROP', value: 'x' },
+    { type: 2, label: 'FLAG', value: 'true' },
+  ];
+  assert.deepEqual(envFieldChanges(fields, 'KEEP=1\nEDIT=new\n# DROP=x\nNEW=y'), {
+    added: ['NEW'],
+    changed: ['EDIT'],
+    removed: ['DROP'],
+  });
+  assert.deepEqual(envFieldChanges(fields, envFieldsText(fields)), { added: [], changed: [], removed: [] });
 });
