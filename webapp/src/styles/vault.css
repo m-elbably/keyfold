@@ -1007,6 +1007,45 @@ select.input.duplicate-mode-toolbar-select {
   background: color-mix(in srgb, var(--warning) 8%, transparent);
 }
 
+.compare-fill,
+.compare-fill-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.compare-fill-all {
+  font-size: 11px;
+}
+
+.compare-fill:hover,
+.compare-fill-all:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.compare-fill:disabled,
+.compare-fill-all:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.compare-empty {
+  font-style: italic;
+}
+
+.detail-field-empty {
+  color: var(--muted);
+}
+
 .compare-cell .secret-text {
   white-space: nowrap;
 }
@@ -1924,7 +1963,8 @@ kbd,
 
 .explorer-menu {
   position: fixed;
-  z-index: 1000;
+  /* Above dialogs, so a menu opened inside one is not hidden behind its mask. */
+  z-index: 1300;
   min-width: 210px;
   max-width: 300px;
   padding: 4px;

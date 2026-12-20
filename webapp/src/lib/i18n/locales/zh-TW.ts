@@ -1590,7 +1590,13 @@ const zhTW: Record<string, string> = {
   "txt_compare_missing": "缺少",
   "txt_compare_summary": "{total} 個欄位中有 {count} 個不同或缺少",
   "txt_compare_all_same": "所有欄位一致",
-  "txt_compare_only_differences": "僅顯示差異"
+  "txt_compare_only_differences": "僅顯示差異",
+  "txt_compare_fill_empty": "新增空值",
+  "txt_compare_fill_from": "使用 {env} 的值",
+  "txt_compare_fill_all": "新增至 {count} 個缺少項",
+  "txt_compare_add_to": "將 {name} 新增至 {env}",
+  "txt_compare_field_added": "已將 {name} 新增至 {count} 個項目",
+  "txt_compare_empty": "空"
 };
 
 export default zhTW;

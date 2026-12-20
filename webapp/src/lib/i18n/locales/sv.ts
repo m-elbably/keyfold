@@ -1514,7 +1514,13 @@ Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_compare_missing": "Saknas",
   "txt_compare_summary": "{count} av {total} fält skiljer sig eller saknas",
   "txt_compare_all_same": "Alla fält stämmer överens",
-  "txt_compare_only_differences": "Endast skillnader"
+  "txt_compare_only_differences": "Endast skillnader",
+  "txt_compare_fill_empty": "Lägg till tomt",
+  "txt_compare_fill_from": "Använd värdet från {env}",
+  "txt_compare_fill_all": "Lägg till i {count} saknade",
+  "txt_compare_add_to": "Lägg till {name} i {env}",
+  "txt_compare_field_added": "{name} har lagts till i {count} objekt",
+  "txt_compare_empty": "Tomt"
 });
 
 export default sv;

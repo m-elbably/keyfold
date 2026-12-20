@@ -85,7 +85,7 @@ export interface AppMainRoutesProps {
   ) => Promise<ImportResultSummary>;
   onExport: (request: ExportRequest) => Promise<void>;
   onCreateVaultItem: (draft: VaultDraft, attachments?: File[]) => Promise<string | void>;
-  onUpdateVaultItem: (cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[] }) => Promise<void>;
+  onUpdateVaultItem: (cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[]; silent?: boolean }) => Promise<void>;
   onDeleteVaultItem: (cipher: Cipher) => Promise<void>;
   onArchiveVaultItem: (cipher: Cipher) => Promise<void>;
   onUnarchiveVaultItem: (cipher: Cipher) => Promise<void>;

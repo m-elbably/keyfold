@@ -1590,7 +1590,13 @@ const ar: Record<string, string> = {
   "txt_compare_missing": "مفقود",
   "txt_compare_summary": "{count} من {total} حقول مختلفة أو مفقودة",
   "txt_compare_all_same": "جميع الحقول متطابقة",
-  "txt_compare_only_differences": "الاختلافات فقط"
+  "txt_compare_only_differences": "الاختلافات فقط",
+  "txt_compare_fill_empty": "إضافة فارغ",
+  "txt_compare_fill_from": "استخدام القيمة من {env}",
+  "txt_compare_fill_all": "إضافة إلى {count} مفقودة",
+  "txt_compare_add_to": "إضافة {name} إلى {env}",
+  "txt_compare_field_added": "تمت إضافة {name} إلى {count} عناصر",
+  "txt_compare_empty": "فارغ"
 };
 
 export default ar;

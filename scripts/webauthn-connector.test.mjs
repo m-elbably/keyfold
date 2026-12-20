@@ -112,7 +112,7 @@ test('uses the official postMessage message contract and iframe-sized fallback s
   const [html, source, viteConfig] = await Promise.all([
     readFile(new URL('../webapp/public/webauthn-connector.html', import.meta.url), 'utf8'),
     readFile(new URL('../webapp/public/webauthn-connector.js', import.meta.url), 'utf8'),
-    readFile(new URL('../webapp/vite.config.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../webapp/service-worker-source.ts', import.meta.url), 'utf8'),
   ]);
   assert.match(html, /id="webauthn-button"/);
   assert.match(html, /min-height:\s*40px/);

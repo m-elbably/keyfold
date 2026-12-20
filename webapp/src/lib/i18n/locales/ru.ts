@@ -1514,7 +1514,13 @@ Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_compare_missing": "Отсутствует",
   "txt_compare_summary": "{count} из {total} полей отличаются или отсутствуют",
   "txt_compare_all_same": "Все поля совпадают",
-  "txt_compare_only_differences": "Только различия"
+  "txt_compare_only_differences": "Только различия",
+  "txt_compare_fill_empty": "Добавить пустым",
+  "txt_compare_fill_from": "Взять значение из {env}",
+  "txt_compare_fill_all": "Добавить в {count} недостающих",
+  "txt_compare_add_to": "Добавить {name} в {env}",
+  "txt_compare_field_added": "{name} добавлено в {count} элем.",
+  "txt_compare_empty": "Пусто"
 });
 
 export default ru;

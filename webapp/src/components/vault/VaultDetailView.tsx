@@ -555,6 +555,8 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                     />
                   );
                 }
+                // An empty custom field is a placeholder to fill in later (added from the compare view).
+                if (!raw) return <Field key={`field-${index}`} label={label} value="" display={<span className="detail-field-empty">—</span>} />;
                 return (
                   <Field
                     key={`field-${index}`}

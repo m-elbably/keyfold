@@ -521,7 +521,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         }
       },
 
-      async updateVaultItem(cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[] }) {
+      async updateVaultItem(cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[]; silent?: boolean }) {
         if (!session) return;
         try {
           requireOnlineWrite();
@@ -571,7 +571,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
             : updated;
           await decryptAndPatch(finalCipher);
           void refreshVaultRevisionStamp();
-          onNotify('success', t('txt_item_updated'));
+          // Bulk callers report once for all items.
+          if (!options?.silent) onNotify('success', t('txt_item_updated'));
         } catch (error) {
           patchCipherBatch([cipher.id], () => previousCipher, { patchEncrypted: false });
           if (error instanceof Error && error.message === t('txt_item_changed_elsewhere')) {

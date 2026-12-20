@@ -178,3 +178,224 @@ test('a Bitwarden JSON export imports into the vault', async () => {
   await navigateInApp('/vault');
   await expect(page.getByRole('listbox', { name: 'All Items' }).getByText('Imported Router')).toBeVisible();
 });
+
+// --- Environments, compare and fill-in ---------------------------------------
+
+async function createFolder(name: string) {
+  await page.getByRole('button', { name: 'Create Folder' }).first().click();
+  const folderDialog = page.getByRole('dialog');
+  await folderDialog.getByRole('textbox').fill(name);
+  await folderDialog.getByRole('button', { name: /^(Create|Save|Confirm)/ }).click();
+  await expect(folderDialog).toHaveCount(0);
+}
+
+async function createEnvNote(folderLeaf: string, dotenv: string) {
+  await startNewItem('Note');
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Backend env');
+  const folderSelect = page.locator('select:has(option:text-is("No Folder"))');
+  // Picker labels are indented by depth, so match the option by its trimmed text.
+  const value = await folderSelect.locator('option').evaluateAll(
+    (options, leaf) => (options as HTMLOptionElement[]).find((o) => o.textContent!.trim() === leaf)!.value,
+    folderLeaf
+  );
+  await folderSelect.selectOption(value);
+  await page.getByRole('button', { name: 'Import .env' }).click();
+  const importDialog = page.getByRole('dialog', { name: 'Import .env' });
+  await importDialog.locator('textarea').fill(dotenv);
+  await importDialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await saveEditor();
+  await expect(detail().getByRole('heading', { name: 'Backend env' })).toBeVisible();
+}
+
+const envTabs = () => detail().getByRole('navigation', { name: 'Environments' });
+const compareDialog = () => page.getByRole('dialog', { name: /^Compare/ });
+const compareRow = (label: string) => compareDialog().locator('tbody tr', { has: page.locator('.compare-field-label', { hasText: new RegExp(`^${label}$`) }) });
+
+test('items with one name in sibling folders show as environments', async () => {
+  await navigateInApp('/vault');
+  await createFolder('Acme');
+  await createFolder('Acme/prod');
+  await createFolder('Acme/dev');
+  await createEnvNote('prod', 'DATABASE_URL=postgres://prod-db\nREGION=eu-central-1\nSENTRY_DSN=https://sentry.example/1');
+  await createEnvNote('dev', '# local overrides\nDATABASE_URL="postgres://dev-db"\nREGION=eu-central-1\nexport DEBUG=true');
+
+  // Pipeline order, not alphabetical: dev before prod.
+  await expect(envTabs().locator('.detail-env')).toHaveText(['dev', 'prod']);
+  await expect(envTabs().getByRole('button', { name: 'dev' })).toHaveAttribute('aria-current', 'page');
+  await envTabs().getByRole('button', { name: 'prod' }).click();
+  await expect(detail().locator('.detail-crumbs')).toContainText('prod');
+  await expect(envTabs().getByRole('button', { name: 'prod' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('an item alone in its folder shows no environment tabs', async () => {
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('GitHub').click();
+  await expect(detail().getByRole('heading', { name: 'GitHub' })).toBeVisible();
+  await expect(envTabs()).toHaveCount(0);
+});
+
+test('compare lists each field as same, differs or missing, with secrets masked', async () => {
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('Backend env').first().click();
+  await envTabs().getByRole('button', { name: 'Compare' }).click();
+  await expect(compareDialog()).toHaveAccessibleName('Compare environments: Backend env');
+  await expect(compareDialog().locator('thead th')).toHaveText(['', 'dev', 'prod']);
+
+  await expect(compareRow('DATABASE_URL').locator('.compare-badge')).toHaveText('Differs');
+  await expect(compareRow('REGION').locator('.compare-badge')).toHaveText('Same');
+  await expect(compareRow('DEBUG').locator('.compare-badge')).toHaveText('Missing');
+  await expect(compareRow('SENTRY_DSN').locator('.compare-badge')).toHaveText('Missing');
+  await expect(compareDialog().getByText('3 of 4 fields differ or are missing')).toBeVisible();
+
+  // Imported .env values are hidden fields: masked until revealed.
+  await expect(compareDialog().getByText('postgres://dev-db')).toHaveCount(0);
+  await compareDialog().getByRole('button', { name: 'Reveal' }).click();
+  await expect(compareRow('DATABASE_URL')).toContainText('postgres://dev-db');
+  await expect(compareRow('DATABASE_URL')).toContainText('postgres://prod-db');
+
+  await compareDialog().getByRole('checkbox', { name: 'Only differences' }).check();
+  await expect(compareRow('REGION')).toHaveCount(0);
+  await expect(compareDialog().locator('tbody tr')).toHaveCount(3);
+  await compareDialog().getByRole('checkbox', { name: 'Only differences' }).uncheck();
+});
+
+test('a missing field is filled in from another environment and saved', async () => {
+  await compareDialog().getByRole('button', { name: 'Add DEBUG to prod' }).click();
+  await page.getByRole('menuitem', { name: 'Use value from dev' }).click();
+  await expect(page.getByText('DEBUG added to 1 items')).toBeVisible();
+  // One summary instead of a notice per saved item.
+  await expect(page.getByText('Item updated')).toHaveCount(0);
+  await expect(compareRow('DEBUG').locator('.compare-badge')).toHaveText('Same');
+  await expect(compareDialog().getByText('2 of 4 fields differ or are missing')).toBeVisible();
+
+  // Filled in empty: the field exists in dev now, with no value to show.
+  await compareDialog().getByRole('button', { name: 'Add SENTRY_DSN to dev' }).click();
+  // Escape closes only the menu, not the dialog under it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(compareDialog()).toBeVisible();
+  await compareDialog().getByRole('button', { name: 'Add SENTRY_DSN to dev' }).click();
+  await page.getByRole('menuitem', { name: 'Add empty' }).click();
+  await expect(page.getByText('SENTRY_DSN added to 1 items')).toBeVisible();
+  // The empty placeholder counts as present: no longer missing, but different from prod's value.
+  await expect(compareRow('SENTRY_DSN').locator('.compare-badge')).toHaveText('Differs');
+  await expect(compareRow('SENTRY_DSN')).toContainText('Empty');
+  await expect(compareRow('SENTRY_DSN').getByRole('button', { name: /^Add / })).toHaveCount(0);
+  await expect(compareDialog().getByText('2 of 4 fields differ or are missing')).toBeVisible();
+
+  // Clicking a column header opens that environment.
+  await compareDialog().getByRole('button', { name: 'prod' }).click();
+  await expect(compareDialog()).toHaveCount(0);
+  await expect(envTabs().getByRole('button', { name: 'prod' })).toHaveAttribute('aria-current', 'page');
+  await expect(detail().getByText('DEBUG', { exact: true })).toBeVisible();
+  await envTabs().getByRole('button', { name: 'dev' }).click();
+  const placeholder = detail().locator('.detail-field', { hasText: 'SENTRY_DSN' });
+  await expect(placeholder.locator('.detail-field-empty')).toHaveText('—');
+});
+
+test('filling a field is recorded in item history', async () => {
+  await envTabs().getByRole('button', { name: 'prod' }).click();
+  await detail().getByRole('button', { name: 'Item History' }).click();
+  await expect(dialog('Item History').getByText('Differs from current: DEBUG')).toBeVisible();
+  await dialog('Item History').getByRole('button', { name: 'Close' }).click();
+  await envTabs().getByRole('button', { name: 'dev' }).click();
+});
+
+test('copy as .env puts the fields on the clipboard in dotenv form', async () => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await detail().getByRole('button', { name: 'Copy as .env' }).click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain('DATABASE_URL=postgres://dev-db');
+  expect(text).toContain('DEBUG=true');
+  expect(text).toMatch(/SENTRY_DSN=(""|)$/m);
+});
+
+test('any selected items can be compared, and reprompt items stay locked', async () => {
+  const list = page.getByRole('listbox', { name: 'All Items' });
+  await list.getByText('GitHub').click({ modifiers: ['ControlOrMeta'] });
+  await list.getByText('Bank').click({ modifiers: ['ControlOrMeta'] });
+  await page.getByRole('toolbar').getByRole('button', { name: 'Compare items' }).click();
+  await expect(compareDialog()).toHaveAccessibleName('Compare items');
+  const headers = compareDialog().locator('thead th');
+  await expect(headers).toContainText(['GitHub', 'Bank']);
+
+  // The Bank column is locked: no values, and its fields take no part in the comparison.
+  await expect(compareDialog().getByText('saver')).toHaveCount(0);
+  await expect(compareDialog().getByText('bank-secret-9')).toHaveCount(0);
+  await expect(compareDialog().locator('td .lucide-lock').first()).toBeVisible();
+  await expect(compareRow('Username')).toContainText('octo');
+  await expect(compareRow('Username').getByRole('button', { name: /^Add / })).toHaveCount(0);
+  await compareDialog().getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('toolbar').getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('compare is offered only for 2 to 6 selected items', async () => {
+  const list = page.getByRole('listbox', { name: 'All Items' });
+  const toolbar = page.getByRole('toolbar', { name: /selected/ });
+  const compareButton = toolbar.getByRole('button', { name: 'Compare items' });
+
+  // Ctrl-clicking the open item selects just that one.
+  await list.getByText('GitHub').click();
+  await list.getByText('GitHub').click({ modifiers: ['ControlOrMeta'] });
+  await expect(toolbar).toHaveAccessibleName('1 selected');
+  await expect(compareButton).toHaveCount(0);
+  await list.getByText('Bank').click({ modifiers: ['ControlOrMeta'] });
+  await expect(compareButton).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Cancel' }).click();
+
+  // Seven items: past the limit of six columns.
+  await navigateInApp('/import');
+  const items = ['Extra 1', 'Extra 2'].map((name) => ({ type: 2, name, secureNote: { type: 0 }, notes: 'n' }));
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'bitwarden_export.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ encrypted: false, folders: [], items })),
+  });
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText(/imported|import complete/i).first()).toBeVisible();
+  await navigateInApp('/vault');
+  await expect(list.getByText('Extra 2')).toBeVisible();
+  await expect(list.getByRole('option')).toHaveCount(7);
+  await list.getByText('GitHub').click({ modifiers: ['ControlOrMeta'] });
+  await toolbar.getByRole('button', { name: 'Select All' }).click();
+  await expect(toolbar).toHaveAccessibleName('7 selected');
+  await expect(compareButton).toHaveCount(0);
+  await toolbar.getByRole('button', { name: 'Cancel' }).click();
+});
+
+// --- App shell resilience (these reload the page, which locks the vault) ----------
+
+test('a failed lazy chunk after a deploy reloads the page once, not in a loop', async () => {
+  await page.evaluate(() => sessionStorage.removeItem('keyfold.chunkReloadAt'));
+  await Promise.all([
+    page.waitForEvent('load'),
+    page.evaluate(() => window.dispatchEvent(new Event('vite:preloadError', { cancelable: true }))),
+  ]);
+  await expect(page.getByText('Unlock Vault')).toBeVisible();
+
+  // A second failure right after must not reload again.
+  await page.evaluate(() => { (window as any).__stillHere = true; });
+  const prevented = await page.evaluate(() => {
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).__stillHere)).toBe(true);
+});
+
+test('the service worker serves the app shell while offline', async () => {
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  // Make sure this page is controlled, then go offline and reload.
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
+  await page.context().setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.getByText('Unlock Vault')).toBeVisible();
+    // The page came from the service worker, not a lucky network response.
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(page.getByText('Offline').first()).toBeVisible();
+  } finally {
+    await page.context().setOffline(false);
+  }
+});
