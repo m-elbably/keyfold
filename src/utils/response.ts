@@ -1,4 +1,5 @@
 import { LIMITS } from '../config/limits';
+import { BRAND } from '../../shared/brand';
 import type { Env } from '../types';
 import {
   isBrowserExtensionOrigin,
@@ -40,8 +41,8 @@ const DEFAULT_CORS_HEADERS = [
   'X-Request-Email',
   'X-Device-Identifier',
   'X-Device-Name',
-  'X-Keyfold-Web-Session',
-  'X-NodeWarden-Web-Session',
+  // Current and legacy brand prefixes; header names are case-insensitive.
+  ...[BRAND.slug, ...BRAND.legacySlugs].map((slug) => `X-${slug}-Web-Session`),
 ];
 
 function isWildcardCorsPath(path: string): boolean {
