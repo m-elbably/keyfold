@@ -3,6 +3,7 @@ import { AlertTriangle, Copy, RefreshCw } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import StandalonePageFrame from '@/components/StandalonePageFrame';
 import { t } from '@/lib/i18n';
+import { BRAND } from '@shared/brand';
 
 interface JwtWarningPageProps {
   reason: 'missing' | 'too_short';
@@ -10,7 +11,7 @@ interface JwtWarningPageProps {
 }
 
 const CLOUDFLARE_SETTINGS_URL =
-  'https://dash.cloudflare.com/?to=/:account/workers/services/view/nodewarden/production/settings';
+  `https://dash.cloudflare.com/?to=/:account/workers/services/view/${BRAND.slug}/production/settings`;
 
 export default function JwtWarningPage(props: JwtWarningPageProps) {
   const [seed, setSeed] = useState(0);

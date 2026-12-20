@@ -13,8 +13,9 @@ interface VaultCoreCacheRecord {
   snapshot: VaultCoreSnapshot;
 }
 
-// ponytail: pre-rename name kept on purpose; renaming would drop every offline vault cache.
-const DB_NAME = 'nodewarden-web-cache';
+const DB_NAME = 'keyfold-web-cache';
+// Pre-rename cache: deleted on first open, the next sync refills the new one from the server.
+const LEGACY_DB_NAME = 'nodewarden-web-cache';
 const DB_VERSION = 1;
 const VAULT_CORE_STORE = 'vault-core';
 
@@ -52,7 +53,8 @@ function openDatabase(): Promise<IDBDatabase | null> {
   dbPromise = new Promise((resolve) => {
     try {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
+      request.onupgradeneeded = (event) => {
+        if (event.oldVersion === 0) indexedDB.deleteDatabase(LEGACY_DB_NAME);
         const db = request.result;
         if (!db.objectStoreNames.contains(VAULT_CORE_STORE)) {
           db.createObjectStore(VAULT_CORE_STORE, { keyPath: 'cacheKey' });

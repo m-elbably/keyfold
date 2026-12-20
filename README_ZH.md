@@ -53,7 +53,7 @@
 - Worker 会在首次请求时自动初始化 D1 数据库结构。
 
 > [!NOTE]
-> `wrangler.toml` 保留了 `nodewarden`、`nodewarden-db`、`nodewarden-attachments` 等资源名，以便已有部署继续使用原数据。全新部署可在首次部署前自行修改。
+> `wrangler.toml` 以 `keyfold` 名称部署，资源为 `keyfold-db` 和 `keyfold-attachments`，域名为 `vault.leapile.com`。如需使用自己的域名，请修改 `routes` 一行。
 
 ## 命令行部署
 
