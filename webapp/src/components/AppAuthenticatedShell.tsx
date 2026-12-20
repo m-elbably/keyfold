@@ -4,8 +4,6 @@ import {
   DatabaseBackup,
   Folder as FolderIcon,
   Globe,
-  ImageOff,
-  ImageUp,
   KeyRound,
   Lock,
   LogOut,
@@ -23,6 +21,7 @@ import {
 } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { getAvatar, onAvatarChange } from '@/lib/avatar';
 import { Link } from 'wouter';
 import AppMainRoutes from '@/components/AppMainRoutes';
 import CommandPalette from '@/components/CommandPalette';
@@ -131,31 +130,12 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
     : [];
   const menuActive = [...menuLinks, ...adminLinks].some((link) => link.active);
   const email = props.profile?.email || '';
-  // ponytail: avatar lives in this browser only; move to the account record if it should follow the user across devices.
-  const avatarKey = `keyfold.avatar.${email}`;
-  const [avatar, setAvatar] = useState<string | null>(() => localStorage.getItem(avatarKey));
-  useEffect(() => setAvatar(localStorage.getItem(avatarKey)), [avatarKey]);
-  const avatarInputRef = useRef<HTMLInputElement>(null);
-  async function pickAvatar(file: File | undefined) {
-    if (!file) return;
-    // Crop to a small square so the data URL stays well inside localStorage limits.
-    const bitmap = await createImageBitmap(file).catch(() => null);
-    if (!bitmap) return;
-    const size = 96;
-    const side = Math.min(bitmap.width, bitmap.height);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    canvas.getContext('2d')?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-    const url = canvas.toDataURL('image/png');
-    localStorage.setItem(avatarKey, url);
-    setAvatar(url);
-    setMenuOpen(false);
-  }
-  function removeAvatar() {
-    localStorage.removeItem(avatarKey);
-    setAvatar(null);
-    setMenuOpen(false);
-  }
+  const [avatar, setAvatar] = useState<string | null>(() => getAvatar(email));
+  useEffect(() => {
+    const sync = () => setAvatar(getAvatar(email));
+    sync();
+    return onAvatarChange(sync);
+  }, [email]);
   const paletteShortcut = isMac ? '⌘K' : 'Ctrl K';
 
   return (
@@ -217,21 +197,6 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
                     </>
                   )}
                   <div className="account-menu-sep" />
-                  <input
-                    ref={avatarInputRef}
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={(event) => void pickAvatar(event.currentTarget.files?.[0])}
-                  />
-                  <button type="button" role="menuitem" className="account-menu-item" onClick={() => avatarInputRef.current?.click()}>
-                    <ImageUp size={15} /> {t('txt_change_avatar')}
-                  </button>
-                  {avatar && (
-                    <button type="button" role="menuitem" className="account-menu-item" onClick={removeAvatar}>
-                      <ImageOff size={15} /> {t('txt_remove_avatar')}
-                    </button>
-                  )}
                   <button type="button" role="menuitem" className="account-menu-item" onClick={props.onLogout}>
                     <LogOut size={15} /> {t('txt_sign_out')}
                   </button>
