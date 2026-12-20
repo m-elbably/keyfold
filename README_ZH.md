@@ -53,7 +53,7 @@
 - Worker 会在首次请求时自动初始化 D1 数据库结构。
 
 > [!NOTE]
-> `wrangler.toml` 以 `keyfold` 名称部署，资源为 `keyfold-db` 和 `keyfold-attachments`，域名为 `vault.example.com`。如需使用自己的域名，请修改 `routes` 一行。
+> `wrangler.toml` 以 `keyfold` 名称部署，资源为 `keyfold-db` 和 `keyfold-attachments`。如需使用自定义域名，请在 Cloudflare 控制台（Worker → Settings → Domains & Routes）中添加，或在配置中添加 `routes`。
 
 ## 命令行部署
 

@@ -1,7 +1,6 @@
 name = "keyfold"
 main = "src/index.ts"
 compatibility_date = "2024-01-01"
-routes = [{ pattern = "vault.example.com", custom_domain = true }]
 
 [build]
 command = "npm run build"

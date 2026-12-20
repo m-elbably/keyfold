@@ -66,7 +66,7 @@ Tested with the Bitwarden Windows and Linux desktop apps, mobile apps and browse
 > | KV | No | 25 MiB | 1 GB |
 
 > [!NOTE]
-> `wrangler.toml` deploys as `keyfold` with resources `keyfold-db` and `keyfold-attachments` on `vault.example.com`. Change the `routes` line to use your own domain.
+> `wrangler.toml` deploys as `keyfold` with resources `keyfold-db` and `keyfold-attachments`. Add your own custom domain in the Cloudflare dashboard (Worker → Settings → Domains & Routes) or with a `routes` entry.
 
 ## Deploy from the command line
 
