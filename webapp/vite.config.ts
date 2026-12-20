@@ -54,19 +54,10 @@ function isCacheableResponse(response) {
   return response && response.ok && (response.type === 'basic' || response.type === 'default');
 }
 
-async function refreshNavigationCache(request) {
-  const cache = await caches.open(APP_SHELL_CACHE);
-  try {
-    const response = await fetch(request);
-    if (isCacheableResponse(response)) {
-      await cache.put('/', response.clone());
-      await cache.put('/index.html', response.clone());
-      await warmStaticDependencies(response.clone());
-    }
-    return response;
-  } catch {
-    return null;
-  }
+async function storeShell(cache, response) {
+  await cache.put('/', response.clone());
+  await cache.put('/index.html', response.clone());
+  await warmStaticDependencies(response);
 }
 
 async function warmStaticDependencies(response) {
@@ -90,8 +81,22 @@ async function warmStaticDependencies(response) {
   }
 }
 
-async function appShellNavigation(request) {
+// Network first: the HTML names hashed asset files, and a deploy deletes the
+// old ones. Serving a cached shell to an online user loads a page whose scripts
+// no longer exist anywhere. The cache is only the offline fallback.
+// ponytail: no timeout, so a stalled connection waits on the browser's own; add a race if that bites.
+async function appShellNavigation(event) {
+  const request = event.request;
   const cache = await caches.open(APP_SHELL_CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.status < 500) {
+      if (isCacheableResponse(response)) event.waitUntil(storeShell(cache, response.clone()).catch(() => {}));
+      return response;
+    }
+  } catch {
+    // Offline: fall through to the cached shell.
+  }
   const url = new URL(request.url);
   return (
     (await cache.match(request, { ignoreSearch: true }))
@@ -178,10 +183,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(appShellNavigation(request));
-    if (navigator.onLine !== false) {
-      event.waitUntil(refreshNavigationCache(request));
-    }
+    event.respondWith(appShellNavigation(event));
     return;
   }
 
