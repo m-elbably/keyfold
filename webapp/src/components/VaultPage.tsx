@@ -1,4 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
 import { useSearch } from 'wouter';
 import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
@@ -1186,6 +1187,61 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setRenameFolderName(folder.decName || folder.name || '');
   }, []);
 
+  const slideOverRef = useRef<HTMLElement>(null);
+  const slideOverPressRef = useRef(false);
+  const slideOverOpen = isEditing && !isMobileLayout;
+  useEffect(() => {
+    if (slideOverOpen) slideOverRef.current?.querySelector<HTMLElement>('input.input')?.focus();
+  }, [slideOverOpen]);
+  useEffect(() => {
+    if (!slideOverOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // Another dialog (discard prompt, field modal, QR scan) is on top: it owns Escape.
+      if (document.querySelectorAll('.dialog-mask').length > 1) return;
+      guardUnsaved(cancelEdit);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [slideOverOpen, guardUnsaved, cancelEdit]);
+
+  const editorNode = draft && (
+    <VaultEditor
+      draft={draft}
+      isCreating={isCreating}
+      busy={busy}
+      folders={props.folders}
+      selectedCipher={selectedCipher}
+      editExistingAttachments={editExistingAttachments}
+      removedAttachmentIds={removedAttachmentIds}
+      removedAttachmentCount={removedAttachmentCount}
+      attachmentQueue={attachmentQueue}
+      attachmentInputRef={attachmentInputRef}
+      localError={localError}
+      onUpdateDraft={updateDraft}
+      onSeedSshDefaults={(force) => void seedSshDefaults(force)}
+      onUpdateSshPublicKey={updateSshPublicKey}
+      onUpdateDraftLoginUri={updateDraftLoginUri}
+      onUpdateDraftLoginUriMatch={updateDraftLoginUriMatch}
+      onReorderDraftLoginUri={reorderDraftLoginUri}
+      onRequestDeleteLoginPasskey={setPendingDeletePasskeyIndex}
+      onQueueAttachmentFiles={queueAttachmentFiles}
+      onToggleExistingAttachmentRemoval={toggleExistingAttachmentRemoval}
+      onRemoveQueuedAttachment={removeQueuedAttachment}
+      onDownloadAttachment={(cipher, attachmentId) => void props.onDownloadAttachment(cipher, attachmentId)}
+      downloadingAttachmentKey={props.downloadingAttachmentKey}
+      attachmentDownloadPercent={props.attachmentDownloadPercent}
+      uploadingAttachmentName={props.uploadingAttachmentName}
+      attachmentUploadPercent={props.attachmentUploadPercent}
+      onPatchDraftCustomField={patchDraftCustomField}
+      onUpdateDraftCustomFields={updateDraftCustomFields}
+      onOpenFieldModal={() => setFieldModalOpen(true)}
+      onSave={() => void saveDraft()}
+      onCancel={cancelEdit}
+      onDeleteSelected={() => selectedCipher && setPendingDelete(selectedCipher)}
+    />
+  );
+
   return (
     <>
       <div className={`vault-grid vault-explorer-grid vault-keepass-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
@@ -1271,46 +1327,13 @@ const folderName = useCallback((id: string | null | undefined): string => {
               </button>
             </div>
           )}
-          {isEditing && draft && (
+          {isEditing && draft && isMobileLayout && (
             <div key={`editor-${draft.id || selectedCipher?.id || 'new'}-${draft.type}`} className="detail-switch-stage">
-              <VaultEditor
-                draft={draft}
-                isCreating={isCreating}
-                busy={busy}
-                folders={props.folders}
-                selectedCipher={selectedCipher}
-                editExistingAttachments={editExistingAttachments}
-                removedAttachmentIds={removedAttachmentIds}
-                removedAttachmentCount={removedAttachmentCount}
-                attachmentQueue={attachmentQueue}
-                attachmentInputRef={attachmentInputRef}
-                localError={localError}
-                onUpdateDraft={updateDraft}
-                onSeedSshDefaults={(force) => void seedSshDefaults(force)}
-                onUpdateSshPublicKey={updateSshPublicKey}
-                onUpdateDraftLoginUri={updateDraftLoginUri}
-                onUpdateDraftLoginUriMatch={updateDraftLoginUriMatch}
-                onReorderDraftLoginUri={reorderDraftLoginUri}
-                onRequestDeleteLoginPasskey={setPendingDeletePasskeyIndex}
-                onQueueAttachmentFiles={queueAttachmentFiles}
-                onToggleExistingAttachmentRemoval={toggleExistingAttachmentRemoval}
-                onRemoveQueuedAttachment={removeQueuedAttachment}
-                onDownloadAttachment={(cipher, attachmentId) => void props.onDownloadAttachment(cipher, attachmentId)}
-                downloadingAttachmentKey={props.downloadingAttachmentKey}
-                attachmentDownloadPercent={props.attachmentDownloadPercent}
-                uploadingAttachmentName={props.uploadingAttachmentName}
-                attachmentUploadPercent={props.attachmentUploadPercent}
-                onPatchDraftCustomField={patchDraftCustomField}
-                onUpdateDraftCustomFields={updateDraftCustomFields}
-                onOpenFieldModal={() => setFieldModalOpen(true)}
-                onSave={() => void saveDraft()}
-                onCancel={cancelEdit}
-                onDeleteSelected={() => selectedCipher && setPendingDelete(selectedCipher)}
-              />
+              {editorNode}
             </div>
           )}
 
-          {!isEditing && selectedCipher && (
+          {(!isEditing || !isMobileLayout) && selectedCipher && (
             <div key={`detail-${selectedCipher.id}`} className="detail-switch-stage">
               <VaultDetailView
                 selectedCipher={selectedCipher}
@@ -1348,7 +1371,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
             </div>
           )}
 
-          {!isEditing && !selectedCipher && (
+          {(!isEditing || !isMobileLayout) && !selectedCipher && (
             props.loading
               ? <LoadingState card lines={5} />
               : props.error
@@ -1378,6 +1401,29 @@ const folderName = useCallback((id: string | null | undefined): string => {
           )}
         </section>
       </div>
+
+      {/* Portaled: the vault shell is its own stacking context, so an in-place overlay renders under it. */}
+      {isEditing && draft && !isMobileLayout && createPortal((
+        <div
+          className="dialog-mask slide-over-mask"
+          onMouseDown={(event) => { slideOverPressRef.current = event.target === event.currentTarget; }}
+          onClick={(event) => {
+            // ponytail: only a press that starts and ends on the backdrop closes, so drag-selecting text doesn't.
+            if (slideOverPressRef.current && event.target === event.currentTarget) guardUnsaved(cancelEdit);
+          }}
+        >
+          <section
+            key={`editor-${draft.id || 'new'}-${draft.type}`}
+            ref={slideOverRef}
+            className="slide-over"
+            role="dialog"
+            aria-modal="true"
+            tabIndex={-1}
+          >
+            {editorNode}
+          </section>
+        </div>
+      ), document.body)}
 
       {compare && (
         <CompareDialog
