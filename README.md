@@ -66,7 +66,7 @@ Tested with the Bitwarden Windows and Linux desktop apps, mobile apps and browse
 > | KV | No | 25 MiB | 1 GB |
 
 > [!NOTE]
-> `wrangler.toml` keeps the resource names `nodewarden`, `nodewarden-db` and `nodewarden-attachments` so that existing deployments keep their data. For a fresh deployment you may rename them before the first deploy.
+> `wrangler.toml` deploys as `keyfold` with resources `keyfold-db` and `keyfold-attachments` on `vault.example.com`. Change the `routes` line to use your own domain.
 
 ## Deploy from the command line
 
