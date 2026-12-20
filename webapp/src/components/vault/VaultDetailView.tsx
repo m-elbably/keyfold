@@ -518,9 +518,22 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
           {!!(cipher.decNotes || '').trim() && (
             <Section
               title={t('txt_notes')}
-              action={<CopyIconButton label={t('txt_copy')} icon={<Clipboard size={14} />} getValue={() => cipher.decNotes || ''} />}
+              action={(
+                <span className="detail-field-actions">
+                  <button
+                    type="button"
+                    className="copy-icon-btn"
+                    title={revealed.notes ? t('txt_hide') : t('txt_reveal')}
+                    aria-label={revealed.notes ? t('txt_hide') : t('txt_reveal')}
+                    onClick={() => setRevealed((current) => ({ ...current, notes: !current.notes }))}
+                  >
+                    {revealed.notes ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                  <CopyIconButton label={t('txt_copy')} icon={<Clipboard size={14} />} getValue={() => cipher.decNotes || ''} />
+                </span>
+              )}
             >
-              <div className="detail-notes">{cipher.decNotes}</div>
+              <div className="detail-notes">{revealed.notes ? cipher.decNotes : <span className="secret-mask">{mask(cipher.decNotes || '')}</span>}</div>
             </Section>
           )}
 

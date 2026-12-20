@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { getAvatar, onAvatarChange, removeAvatar, setAvatarFromFile } from '@/lib/avatar';
 import { BRAND } from '@shared/brand';
 import { Clipboard, KeyRound, RefreshCw, ShieldCheck, ShieldOff, Trash2 } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -122,6 +123,13 @@ export default function SettingsPage(props: SettingsPageProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPassword2, setNewPassword2] = useState('');
+  const [avatar, setAvatar] = useState<string | null>(() => getAvatar(props.profile.email));
+  useEffect(() => {
+    const sync = () => setAvatar(getAvatar(props.profile.email));
+    sync();
+    return onAvatarChange(sync);
+  }, [props.profile.email]);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const [passwordHint, setPasswordHint] = useState(props.profile.masterPasswordHint || '');
   const [secret, setSecret] = useState(() => randomBase32Secret(32));
   const [token, setToken] = useState('');
@@ -557,6 +565,26 @@ export default function SettingsPage(props: SettingsPageProps) {
         <section className="settings-category-panel">
           {activeSection === 'appearance' && (
             <div className="settings-section-stack">
+              <section className="settings-submodule">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => void setAvatarFromFile(props.profile.email, e.currentTarget.files?.[0])}
+                />
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button type="button" className="btn btn-secondary small" onClick={() => avatarInputRef.current?.click()}>
+                    {t('txt_change_avatar')}
+                  </button>
+                  {avatar && (
+                    <button type="button" className="btn btn-secondary small" onClick={() => removeAvatar(props.profile.email)}>
+                      {t('txt_remove_avatar')}
+                    </button>
+                  )}
+                </div>
+              </section>
+
               <section className="settings-submodule">
                 <label className="field">
                   <span>{t('txt_theme')}</span>
