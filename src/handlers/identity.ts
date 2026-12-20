@@ -27,6 +27,7 @@ import { createPasskeyUserVerificationToken } from '../utils/user-verification-t
 import { constantTimeEquals, verifyApiKey } from '../utils/api-key';
 import { isYubiKeyEnabled, userYubiKeyPublicIds, verifyYubicoOtp, yubiKeyPublicIdFromOtp } from '../utils/yubico-otp';
 import { getYubicoCredentials, initializeYubicoCredentialsOnce } from '../services/yubico-config';
+import { readBrandHeader } from '../../shared/brand';
 
 const TWO_FACTOR_REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const TWO_FACTOR_PROVIDER_AUTHENTICATOR = 0;
@@ -34,7 +35,9 @@ const TWO_FACTOR_PROVIDER_YUBIKEY = 3;
 const TWO_FACTOR_PROVIDER_REMEMBER = 5;
 const TWO_FACTOR_PROVIDER_WEBAUTHN = 7;
 const TWO_FACTOR_PROVIDER_RECOVERY_CODE = 8;
-const WEB_REFRESH_COOKIE = 'nodewarden_web_refresh';
+const WEB_REFRESH_COOKIE = 'keyfold_web_refresh';
+// Cookie name before the rename: still read, and expired whenever the new cookie is set or cleared.
+const LEGACY_WEB_REFRESH_COOKIE = 'nodewarden_web_refresh';
 // Some UI surfaces use -1 for the recovery-code settings dialog. Login itself follows
 // the official Identity provider enum (RecoveryCode = 8), while request parsing remains
 // compatible with older/local provider values.
@@ -129,7 +132,7 @@ async function persistIdentityDevicePushToken(
 }
 
 function shouldUseWebSession(request: Request): boolean {
-  return String(request.headers.get('X-NodeWarden-Web-Session') || '').trim() === '1';
+  return String(readBrandHeader(request.headers, 'Web-Session') || '').trim() === '1';
 }
 
 function parseCookieValue(request: Request, name: string): string | null {
@@ -162,10 +165,14 @@ async function loginRateLimitKey(clientIdentifier: string, grantType: string, su
   return `${clientIdentifier}:login:${grantType}:${subjectHash}`;
 }
 
-function buildRefreshCookie(request: Request, refreshToken: string, maxAgeSeconds: number): string {
+function readWebRefreshCookie(request: Request): string | null {
+  return parseCookieValue(request, WEB_REFRESH_COOKIE) || parseCookieValue(request, LEGACY_WEB_REFRESH_COOKIE);
+}
+
+function buildRefreshCookie(request: Request, refreshToken: string, maxAgeSeconds: number, name = WEB_REFRESH_COOKIE): string {
   const isHttps = new URL(request.url).protocol === 'https:';
   const parts = [
-    `${WEB_REFRESH_COOKIE}=${encodeURIComponent(refreshToken)}`,
+    `${name}=${encodeURIComponent(refreshToken)}`,
     'Path=/identity/connect',
     'HttpOnly',
     'SameSite=Strict',
@@ -187,6 +194,7 @@ function withWebRefreshCookie(request: Request, response: Response, refreshToken
       ? buildRefreshCookie(request, refreshToken, Math.floor(getRefreshTokenSlidingTtlMs('web') / 1000))
       : buildClearedRefreshCookie(request)
   );
+  headers.append('Set-Cookie', buildRefreshCookie(request, '', 0, LEGACY_WEB_REFRESH_COOKIE));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -215,7 +223,7 @@ function buildPreloginResponse(
       parallelism: kdfParallelism,
     },
     salt: null,
-    // Preserve the historic NodeWarden aliases for older integrations.
+    // Preserve the historic aliases for older integrations.
     KdfSettings: {
       KdfType: kdfType,
       Iterations: kdfIterations,
@@ -919,7 +927,7 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
   } else if (grantType === 'refresh_token') {
     const refreshToken = String(body.refresh_token || '').trim() || (
       shouldUseWebSession(request)
-        ? parseCookieValue(request, WEB_REFRESH_COOKIE)
+        ? readWebRefreshCookie(request)
         : null
     );
     if (!refreshToken) {
@@ -1101,7 +1109,7 @@ export async function handleRevocation(request: Request, env: Env): Promise<Resp
 
   const token = String(body.token || '').trim() || (
     shouldUseWebSession(request)
-      ? (parseCookieValue(request, WEB_REFRESH_COOKIE) || '')
+      ? (readWebRefreshCookie(request) || '')
       : ''
   );
   if (token) {

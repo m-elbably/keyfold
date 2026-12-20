@@ -19,6 +19,7 @@ import type {
   SessionState,
   VaultDraft,
 } from '@/lib/types';
+import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import { t } from '@/lib/i18n';
 import { dispatchBackupProgress } from '@/lib/backup-restore-progress';
 
@@ -43,15 +44,15 @@ interface DemoRouteState {
   setBackupSettings: BackupSettingsSetter;
 }
 
-export const IS_DEMO_MODE = __NODEWARDEN_DEMO__;
+export const IS_DEMO_MODE = __KEYFOLD_DEMO__;
 
 const DEMO_USER_ID = 'demo-user-001';
 const DEMO_NOW = '2026-05-04T08:00:00.000Z';
 
 export const DEMO_PROFILE: Profile = {
   id: DEMO_USER_ID,
-  email: 'demo@nodewarden.app',
-  name: 'NodeWarden Demo',
+  email: 'demo@example.com',
+  name: 'Keyfold Demo',
   key: 'demo-profile-key',
   masterPasswordHint: 'In demo mode, any input unlocks the vault.',
   privateKey: null,
@@ -74,6 +75,10 @@ export const DEMO_FOLDERS: Folder[] = [
   { id: 'folder-work', name: 'Work', decName: 'Work', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
   { id: 'folder-personal', name: 'Personal', decName: 'Personal', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
   { id: 'folder-devops', name: 'DevOps', decName: 'DevOps', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
+  { id: 'folder-acme', name: 'Acme API', decName: 'Acme API', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
+  { id: 'folder-acme-dev', name: 'Acme API/dev', decName: 'Acme API/dev', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
+  { id: 'folder-acme-staging', name: 'Acme API/staging', decName: 'Acme API/staging', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
+  { id: 'folder-acme-prod', name: 'Acme API/prod', decName: 'Acme API/prod', creationDate: DEMO_NOW, revisionDate: DEMO_NOW },
 ];
 
 export const DEMO_CIPHERS: Cipher[] = [
@@ -90,17 +95,17 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-12T09:20:00.000Z',
     revisionDate: '2026-05-01T10:15:00.000Z',
     login: {
-      username: 'demo@nodewarden.app',
+      username: 'demo@example.com',
       password: 'correct-horse-battery-staple',
-      totp: 'otpauth://totp/GitHub:demo%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=GitHub',
-      decUsername: 'demo@nodewarden.app',
+      totp: 'otpauth://totp/GitHub:demo%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub',
+      decUsername: 'demo@example.com',
       decPassword: 'correct-horse-battery-staple',
-      decTotp: 'otpauth://totp/GitHub:demo%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=GitHub',
+      decTotp: 'otpauth://totp/GitHub:demo%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub',
       uris: [{ uri: 'https://github.com', decUri: 'https://github.com', match: null }],
       fido2Credentials: [{ creationDate: '2026-04-14T08:10:00.000Z', rpId: 'github.com' }],
     },
     fields: [
-      { type: 0, name: 'Recovery email', value: 'ops@nodewarden.app', decName: 'Recovery email', decValue: 'ops@nodewarden.app' },
+      { type: 0, name: 'Recovery email', value: 'ops@example.com', decName: 'Recovery email', decValue: 'ops@example.com' },
       { type: 1, name: 'Backup code', value: 'NW-DEMO-2026', decName: 'Backup code', decValue: 'NW-DEMO-2026' },
     ],
     passwordHistory: [
@@ -123,12 +128,12 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-18T10:45:00.000Z',
     revisionDate: '2026-05-02T14:00:00.000Z',
     login: {
-      username: 'admin@nodewarden.app',
+      username: 'admin@example.com',
       password: 'demo-cloudflare-password',
-      totp: 'otpauth://totp/Cloudflare:admin%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Cloudflare',
-      decUsername: 'admin@nodewarden.app',
+      totp: 'otpauth://totp/Cloudflare:admin%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Cloudflare',
+      decUsername: 'admin@example.com',
       decPassword: 'demo-cloudflare-password',
-      decTotp: 'otpauth://totp/Cloudflare:admin%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Cloudflare',
+      decTotp: 'otpauth://totp/Cloudflare:admin%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Cloudflare',
       uris: [{ uri: 'https://dash.cloudflare.com', decUri: 'https://dash.cloudflare.com', match: null }],
     },
   },
@@ -145,18 +150,18 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-19T09:30:00.000Z',
     revisionDate: '2026-05-03T09:30:00.000Z',
     login: {
-      username: 'workspace.admin@nodewarden.app',
+      username: 'workspace.admin@example.com',
       password: 'demo-google-password-2026',
-      totp: 'otpauth://totp/Google:workspace.admin%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Google',
-      decUsername: 'workspace.admin@nodewarden.app',
+      totp: 'otpauth://totp/Google:workspace.admin%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google',
+      decUsername: 'workspace.admin@example.com',
       decPassword: 'demo-google-password-2026',
-      decTotp: 'otpauth://totp/Google:workspace.admin%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Google',
+      decTotp: 'otpauth://totp/Google:workspace.admin%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Google',
       uris: [{ uri: 'https://accounts.google.com', decUri: 'https://accounts.google.com', match: null }],
       fido2Credentials: [{ creationDate: '2026-04-20T07:00:00.000Z', rpId: 'google.com' }],
       passwordRevisionDate: '2026-05-03T09:30:00.000Z',
     },
     fields: [
-      { type: 0, name: 'Recovery email', value: 'recovery@nodewarden.app', decName: 'Recovery email', decValue: 'recovery@nodewarden.app' },
+      { type: 0, name: 'Recovery email', value: 'recovery@example.com', decName: 'Recovery email', decValue: 'recovery@example.com' },
       { type: 1, name: 'Backup code', value: 'GOOG-NW-2026-01', decName: 'Backup code', decValue: 'GOOG-NW-2026-01' },
       { type: 2, name: 'Admin console', value: 'true', decName: 'Admin console', decValue: 'true' },
     ],
@@ -177,12 +182,12 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-20T09:30:00.000Z',
     revisionDate: '2026-05-03T10:30:00.000Z',
     login: {
-      username: 'admin@nodewarden.onmicrosoft.com',
+      username: 'admin@example.onmicrosoft.com',
       password: 'demo-microsoft-password-2026',
-      totp: 'otpauth://totp/Microsoft:admin%40nodewarden.onmicrosoft.com?secret=JBSWY3DPEHPK3PXP&issuer=Microsoft',
-      decUsername: 'admin@nodewarden.onmicrosoft.com',
+      totp: 'otpauth://totp/Microsoft:admin%40example.onmicrosoft.com?secret=JBSWY3DPEHPK3PXP&issuer=Microsoft',
+      decUsername: 'admin@example.onmicrosoft.com',
       decPassword: 'demo-microsoft-password-2026',
-      decTotp: 'otpauth://totp/Microsoft:admin%40nodewarden.onmicrosoft.com?secret=JBSWY3DPEHPK3PXP&issuer=Microsoft',
+      decTotp: 'otpauth://totp/Microsoft:admin%40example.onmicrosoft.com?secret=JBSWY3DPEHPK3PXP&issuer=Microsoft',
       uris: [{ uri: 'https://login.microsoftonline.com', decUri: 'https://login.microsoftonline.com', match: null }],
       fido2Credentials: [{ creationDate: '2026-04-21T07:00:00.000Z', rpId: 'login.microsoftonline.com' }],
       passwordRevisionDate: '2026-05-03T10:30:00.000Z',
@@ -206,12 +211,12 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-21T09:30:00.000Z',
     revisionDate: '2026-05-03T11:30:00.000Z',
     login: {
-      username: 'demo@nodewarden.app',
+      username: 'demo@example.com',
       password: 'demo-amazon-password-2026',
-      totp: 'otpauth://totp/Amazon:demo%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Amazon',
-      decUsername: 'demo@nodewarden.app',
+      totp: 'otpauth://totp/Amazon:demo%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Amazon',
+      decUsername: 'demo@example.com',
       decPassword: 'demo-amazon-password-2026',
-      decTotp: 'otpauth://totp/Amazon:demo%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Amazon',
+      decTotp: 'otpauth://totp/Amazon:demo%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Amazon',
       uris: [{ uri: 'https://www.amazon.com', decUri: 'https://www.amazon.com', match: null }],
       passwordRevisionDate: '2026-05-03T11:30:00.000Z',
     },
@@ -233,12 +238,12 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-22T09:30:00.000Z',
     revisionDate: '2026-05-03T12:30:00.000Z',
     login: {
-      username: 'family@nodewarden.app',
+      username: 'family@example.com',
       password: 'demo-netflix-password-2026',
-      totp: 'otpauth://totp/Netflix:family%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Netflix',
-      decUsername: 'family@nodewarden.app',
+      totp: 'otpauth://totp/Netflix:family%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Netflix',
+      decUsername: 'family@example.com',
       decPassword: 'demo-netflix-password-2026',
-      decTotp: 'otpauth://totp/Netflix:family%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=Netflix',
+      decTotp: 'otpauth://totp/Netflix:family%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Netflix',
       uris: [{ uri: 'https://www.netflix.com', decUri: 'https://www.netflix.com', match: null }],
       passwordRevisionDate: '2026-05-03T12:30:00.000Z',
     },
@@ -260,12 +265,12 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-04-23T09:30:00.000Z',
     revisionDate: '2026-05-03T13:30:00.000Z',
     login: {
-      username: 'billing@nodewarden.app',
+      username: 'billing@example.com',
       password: 'demo-paypal-password-2026',
-      totp: 'otpauth://totp/PayPal:billing%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=PayPal',
-      decUsername: 'billing@nodewarden.app',
+      totp: 'otpauth://totp/PayPal:billing%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=PayPal',
+      decUsername: 'billing@example.com',
       decPassword: 'demo-paypal-password-2026',
-      decTotp: 'otpauth://totp/PayPal:billing%40nodewarden.app?secret=JBSWY3DPEHPK3PXP&issuer=PayPal',
+      decTotp: 'otpauth://totp/PayPal:billing%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=PayPal',
       uris: [{ uri: 'https://www.paypal.com', decUri: 'https://www.paypal.com', match: null }],
       fido2Credentials: [{ creationDate: '2026-04-24T07:00:00.000Z', rpId: 'paypal.com' }],
       passwordRevisionDate: '2026-05-03T13:30:00.000Z',
@@ -288,13 +293,13 @@ export const DEMO_CIPHERS: Cipher[] = [
     creationDate: '2026-03-22T09:00:00.000Z',
     revisionDate: DEMO_NOW,
     card: {
-      cardholderName: 'NodeWarden Demo',
+      cardholderName: 'Keyfold Demo',
       number: '4111 1111 1111 1111',
       brand: 'Visa',
       expMonth: '12',
       expYear: '2030',
       code: '123',
-      decCardholderName: 'NodeWarden Demo',
+      decCardholderName: 'Keyfold Demo',
       decNumber: '4111 1111 1111 1111',
       decBrand: 'Visa',
       decExpMonth: '12',
@@ -318,7 +323,7 @@ export const DEMO_CIPHERS: Cipher[] = [
       middleName: 'Morgan',
       lastName: 'Chen',
       username: 'alex.demo',
-      company: 'NodeWarden Labs',
+      company: 'Keyfold Labs',
       ssn: '123-45-6789',
       passportNumber: 'X12345678',
       licenseNumber: 'D1234567',
@@ -336,7 +341,7 @@ export const DEMO_CIPHERS: Cipher[] = [
       decMiddleName: 'Morgan',
       decLastName: 'Chen',
       decUsername: 'alex.demo',
-      decCompany: 'NodeWarden Labs',
+      decCompany: 'Keyfold Labs',
       decSsn: '123-45-6789',
       decPassportNumber: 'X12345678',
       decLicenseNumber: 'D1234567',
@@ -377,12 +382,72 @@ export const DEMO_CIPHERS: Cipher[] = [
     revisionDate: DEMO_NOW,
     sshKey: {
       privateKey: '-----BEGIN OPENSSH PRIVATE KEY-----\nDEMO-PRIVATE-KEY\n-----END OPENSSH PRIVATE KEY-----',
-      publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoNodeWardenKey demo@nodewarden',
-      keyFingerprint: 'SHA256:demoNodeWardenFingerprint',
+      publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyfoldKey demo@keyfold',
+      keyFingerprint: 'SHA256:demoKeyfoldFingerprint',
       decPrivateKey: '-----BEGIN OPENSSH PRIVATE KEY-----\nDEMO-PRIVATE-KEY\n-----END OPENSSH PRIVATE KEY-----',
-      decPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoNodeWardenKey demo@nodewarden',
-      decFingerprint: 'SHA256:demoNodeWardenFingerprint',
+      decPublicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyfoldKey demo@keyfold',
+      decFingerprint: 'SHA256:demoKeyfoldFingerprint',
     },
+  },
+  // --- Environments demo: one secret in sibling folders ---
+  {
+    id: 'cipher-acme-env-dev',
+    type: 2,
+    folderId: 'folder-acme-dev',
+    favorite: false,
+    reprompt: 0,
+    name: 'Backend env',
+    decName: 'Backend env',
+    notes: '',
+    decNotes: '',
+    creationDate: DEMO_NOW,
+    revisionDate: DEMO_NOW,
+    secureNote: { type: 0 },
+    fields: [
+      { type: 1, name: 'DATABASE_URL', value: 'postgres://app:dev-pass@localhost/acme', decName: 'DATABASE_URL', decValue: 'postgres://app:dev-pass@localhost/acme' },
+      { type: 0, name: 'REGION', value: 'eu-west-1', decName: 'REGION', decValue: 'eu-west-1' },
+      { type: 1, name: 'STRIPE_KEY', value: 'sk_test_demo_dev', decName: 'STRIPE_KEY', decValue: 'sk_test_demo_dev' },
+      { type: 0, name: 'DEBUG', value: 'true', decName: 'DEBUG', decValue: 'true' },
+    ],
+  },
+  {
+    id: 'cipher-acme-env-staging',
+    type: 2,
+    folderId: 'folder-acme-staging',
+    favorite: false,
+    reprompt: 0,
+    name: 'Backend env',
+    decName: 'Backend env',
+    notes: '',
+    decNotes: '',
+    creationDate: DEMO_NOW,
+    revisionDate: DEMO_NOW,
+    secureNote: { type: 0 },
+    fields: [
+      { type: 1, name: 'DATABASE_URL', value: 'postgres://app:stg-pass@stg-db/acme', decName: 'DATABASE_URL', decValue: 'postgres://app:stg-pass@stg-db/acme' },
+      { type: 0, name: 'REGION', value: 'eu-west-1', decName: 'REGION', decValue: 'eu-west-1' },
+      { type: 1, name: 'STRIPE_KEY', value: 'sk_test_demo_dev', decName: 'STRIPE_KEY', decValue: 'sk_test_demo_dev' },
+    ],
+  },
+  {
+    id: 'cipher-acme-env-prod',
+    type: 2,
+    folderId: 'folder-acme-prod',
+    favorite: false,
+    reprompt: 0,
+    name: 'Backend env',
+    decName: 'Backend env',
+    notes: '',
+    decNotes: '',
+    creationDate: DEMO_NOW,
+    revisionDate: DEMO_NOW,
+    secureNote: { type: 0 },
+    fields: [
+      { type: 1, name: 'DATABASE_URL', value: 'postgres://app:prod-pass@prod-db/acme', decName: 'DATABASE_URL', decValue: 'postgres://app:prod-pass@prod-db/acme' },
+      { type: 0, name: 'REGION', value: 'eu-central-1', decName: 'REGION', decValue: 'eu-central-1' },
+      { type: 1, name: 'STRIPE_KEY', value: 'sk_live_demo_not_real', decName: 'STRIPE_KEY', decValue: 'sk_live_demo_not_real' },
+      { type: 1, name: 'SENTRY_DSN', value: 'https://demo@sentry.example.com/1', decName: 'SENTRY_DSN', decValue: 'https://demo@sentry.example.com/1' },
+    ],
   },
   // --- Duplicate detection demo pairs (exact, login-site, login-credentials, password) ---
   {
@@ -552,8 +617,8 @@ export const DEMO_SENDS: Send[] = [
     decName: 'Onboarding note',
     notes: 'Text Send preview.',
     decNotes: 'Text Send preview.',
-    text: { text: 'Welcome to NodeWarden demo mode.', hidden: false },
-    decText: 'Welcome to NodeWarden demo mode.',
+    text: { text: 'Welcome to Keyfold demo mode.', hidden: false },
+    decText: 'Welcome to Keyfold demo mode.',
     accessCount: 3,
     maxAccessCount: 10,
     disabled: false,
@@ -601,7 +666,7 @@ export function getDemoPublicSend(accessId: string): {
       id: 'send-demo-note',
       type: 0,
       decName: 'Onboarding note',
-      decText: 'Welcome to NodeWarden demo mode. This public Send page is served entirely from demo data.',
+      decText: 'Welcome to Keyfold demo mode. This public Send page is served entirely from demo data.',
       expirationDate: '2026-05-18T08:00:00.000Z',
       file: null,
     };
@@ -687,10 +752,10 @@ export const DEMO_BACKUP_SETTINGS: AdminBackupSettings = {
       type: 'webdav',
       includeAttachments: true,
       destination: {
-        baseUrl: 'https://dav.example.com/nodewarden',
+        baseUrl: 'https://dav.example.com/keyfold',
         username: 'demo-backup',
         password: 'demo-password',
-        remotePath: 'nodewarden',
+        remotePath: 'keyfold',
       },
       schedule: {
         enabled: true,
@@ -705,7 +770,7 @@ export const DEMO_BACKUP_SETTINGS: AdminBackupSettings = {
         lastSuccessAt: '2026-05-04T03:01:12.000Z',
         lastErrorAt: null,
         lastErrorMessage: null,
-        lastUploadedFileName: 'nodewarden_backup_20260504_030112_a1b2c.zip',
+        lastUploadedFileName: 'keyfold_backup_20260504_030112_a1b2c.zip',
         lastUploadedSizeBytes: 1048576,
         lastUploadedDestination: 'Demo WebDAV',
       },
@@ -864,7 +929,7 @@ export const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
     targetType: null,
     targetId: null,
     targetUserEmail: null,
-    metadata: JSON.stringify({ fileName: 'nodewarden_backup_20260701_030000.zip', size: '1.2 MB', destination: 'Demo WebDAV' }),
+    metadata: JSON.stringify({ fileName: 'keyfold_backup_20260701_030000.zip', size: '1.2 MB', destination: 'Demo WebDAV' }),
     createdAt: '2026-07-01T03:00:00.000Z',
     object: 'auditLog',
   },
@@ -878,7 +943,7 @@ export const DEMO_AUDIT_LOGS: AuditLogEntry[] = [
     targetType: null,
     targetId: null,
     targetUserEmail: null,
-    metadata: JSON.stringify({ fileName: 'nodewarden_backup_20260628_030000.zip', checksum: 'verified' }),
+    metadata: JSON.stringify({ fileName: 'keyfold_backup_20260628_030000.zip', checksum: 'verified' }),
     createdAt: '2026-06-30T14:00:00.000Z',
     object: 'auditLog',
   },
@@ -1214,8 +1279,8 @@ function createDemoRemoteBrowser(destinationId: string, path: string = ''): Remo
     parentPath: path ? '' : null,
     items: [
       {
-        path: 'nodewarden_backup_20260504_030112_a1b2c.zip',
-        name: 'nodewarden_backup_20260504_030112_a1b2c.zip',
+        path: 'keyfold_backup_20260504_030112_a1b2c.zip',
+        name: 'keyfold_backup_20260504_030112_a1b2c.zip',
         isDirectory: false,
         size: 1048576,
         modifiedAt: '2026-05-04T03:01:12.000Z',
@@ -1236,13 +1301,21 @@ function createDemoBackupRun(settings: AdminBackupSettings, destinationId: strin
   return {
     object: 'backup-run',
     result: {
-      fileName: 'nodewarden_backup_20260504_030112_a1b2c.zip',
+      fileName: 'keyfold_backup_20260504_030112_a1b2c.zip',
       fileSize: 1048576,
       provider: destination.type,
-      remotePath: 'nodewarden/nodewarden_backup_20260504_030112_a1b2c.zip',
+      remotePath: 'keyfold/keyfold_backup_20260504_030112_a1b2c.zip',
     },
     settings,
   };
+}
+
+// ponytail: in memory like the rest of the demo, so history is gone on reload.
+const demoVersions = new Map<string, VaultItemVersion[]>();
+
+function recordDemoVersion(cipher: Cipher): void {
+  const list = demoVersions.get(cipher.id) || [];
+  demoVersions.set(cipher.id, [{ id: crypto.randomUUID(), createdAt: new Date().toISOString(), cipher }, ...list].slice(0, 20));
 }
 
 export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Notify, state: DemoRouteState): AppMainRoutesProps {
@@ -1292,11 +1365,31 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       const created = cipherFromDraft(draft);
       state.setCiphers((prev) => [created, ...prev]);
       notify('success', t('txt_item_created'));
+      return created.id;
     },
-    onUpdateVaultItem: async (cipher, draft) => {
-      const updated = cipherFromDraft(draft, cipher);
-      state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? updated : item)));
+    // Item history kept in memory: each edit records the copy it replaced, as the server does.
+    onLoadVaultItemVersions: async (cipher) => demoVersions.get(cipher.id) || [],
+    onRestoreVaultItemVersion: async (cipher, versionId) => {
+      const version = demoVersions.get(cipher.id)?.find((entry) => entry.id === versionId);
+      if (!version) return;
+      // Folder, favorite, archive and trash state stay as they are now.
+      const restored: Cipher = {
+        ...version.cipher,
+        folderId: cipher.folderId,
+        favorite: cipher.favorite,
+        archivedDate: cipher.archivedDate,
+        deletedDate: cipher.deletedDate,
+        revisionDate: new Date().toISOString(),
+      };
+      recordDemoVersion(cipher);
+      state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? restored : item)));
       notify('success', t('txt_item_updated'));
+    },
+    onUpdateVaultItem: async (cipher, draft, options) => {
+      const updated = cipherFromDraft(draft, cipher);
+      recordDemoVersion(cipher);
+      state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? updated : item)));
+      if (!options?.silent) notify('success', t('txt_item_updated'));
     },
     onDeleteVaultItem: async (cipher) => {
       if (cipher.deletedDate || (cipher as { deletedAt?: string | null }).deletedAt) {
@@ -1375,9 +1468,12 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       state.setFolders((prev) => [{ id: createDemoId('folder'), name: trimmed, decName: trimmed, creationDate: new Date().toISOString(), revisionDate: new Date().toISOString() }, ...prev]);
       notify('success', t('txt_folder_created'));
     },
-    onRenameFolder: async (folderId, name) => {
-      const trimmed = name.trim();
-      state.setFolders((prev) => prev.map((folder) => (folder.id === folderId ? { ...folder, name: trimmed, decName: trimmed, revisionDate: new Date().toISOString() } : folder)));
+    onRenameFolder: async (folderId, name, children = []) => {
+      const names = new Map([[folderId, name.trim()], ...children.map((child) => [child.id, child.name] as const)]);
+      state.setFolders((prev) => prev.map((folder) => {
+        const next = names.get(folder.id);
+        return next === undefined ? folder : { ...folder, name: next, decName: next, revisionDate: new Date().toISOString() };
+      }));
       notify('success', t('txt_folder_updated'));
     },
     onDeleteFolder: async (folderId) => {
@@ -1602,7 +1698,7 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       object: 'backup-remote-integrity',
       destinationId: _destinationId,
       path,
-      fileName: path.split('/').pop() || 'nodewarden_backup_demo.zip',
+      fileName: path.split('/').pop() || 'keyfold_backup_demo.zip',
       integrity: {
         hasChecksumPrefix: true,
         expectedPrefix: 'a1b2c',
@@ -1614,13 +1710,13 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       notify('success', t('txt_backup_remote_delete_success'));
     },
     onRestoreRemoteBackup: async (_masterPassword: string, _destinationId, path) => {
-      await runDemoRemoteRestoreProgress(path.split('/').pop() || path || 'nodewarden_backup_demo.zip');
+      await runDemoRemoteRestoreProgress(path.split('/').pop() || path || 'keyfold_backup_demo.zip');
       resetDemoVaultState(state);
       notify('success', t('txt_backup_remote_restore_completed_verified'));
       return createDemoImportBackupResult();
     },
     onRestoreRemoteBackupAllowingChecksumMismatch: async (_masterPassword: string, _destinationId, path) => {
-      await runDemoRemoteRestoreProgress(path.split('/').pop() || path || 'nodewarden_backup_demo.zip');
+      await runDemoRemoteRestoreProgress(path.split('/').pop() || path || 'keyfold_backup_demo.zip');
       resetDemoVaultState(state);
       notify('success', t('txt_backup_remote_restore_completed_verified'));
       return createDemoImportBackupResult();

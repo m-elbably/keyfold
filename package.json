@@ -1,8 +1,7 @@
 {
-  "name": "nodewarden",
-  "version": "1.8.2",
+  "name": "keyfold",
+  "version": "1.0.0",
   "description": "Minimal Bitwarden-compatible server running on Cloudflare Workers",
-  "author": "shuaiplus",
   "license": "LGPL-3.0",
   "main": "src/index.ts",
   "type": "module",
@@ -22,6 +21,10 @@
     "test:vault-compatibility": "tsx --tsconfig webapp/tsconfig.json --import ./scripts/offline-workers-loader.mjs --test scripts/vault-compatibility.test.ts",
     "test:two-factor-recovery": "tsx --import ./scripts/offline-workers-loader.mjs --test scripts/two-factor-recovery.test.ts",
     "test:folder-tree": "tsx --test scripts/folder-tree.test.ts",
+    "test:dotenv": "tsx --test scripts/dotenv.test.ts",
+    "test:password-strength": "tsx --test scripts/password-strength.test.ts",
+    "test:storage-migration": "tsx --test scripts/storage-migration.test.ts",
+    "test:legacy-import": "tsx --tsconfig webapp/tsconfig.json --test scripts/import-legacy-csv.test.ts",
     "test:web-crypto": "tsx --test scripts/web-crypto-availability.test.ts",
     "test:notifications-security": "tsx --test scripts/notifications-security.test.ts",
     "test:webauthn-mobile": "node --test scripts/webauthn-mobile-connector.test.mjs",
@@ -30,7 +33,10 @@
     "deploy": "wrangler deploy",
     "deploy:kv": "node scripts/ensure-kv.cjs && wrangler deploy -c wrangler.kv.toml",
     "deploy:demo": "npm run build:demo && wrangler pages deploy dist --project-name nw-demo",
-    "test:jwt": "tsx --test scripts/jwt-token-types.test.ts"
+    "test:jwt": "tsx --test scripts/jwt-token-types.test.ts",
+    "test:cipher-diff": "tsx --test scripts/cipher-diff.test.ts",
+    "test:service-worker": "tsx --test scripts/service-worker.test.ts",
+    "test:e2e": "playwright test"
   },
   "keywords": [
     "bitwarden",
@@ -70,6 +76,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261001.1",
+    "@playwright/test": "^1.66.1",
     "@preact/preset-vite": "^2.10.6",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.4",

@@ -24,10 +24,7 @@
 :root[data-theme='dark'] .mobile-settings-link,
 :root[data-theme='dark'] .backup-browser-path strong,
 :root[data-theme='dark'] .backup-option-label,
-:root[data-theme='dark'] .sort-menu-item,
-:root[data-theme='dark'] .create-menu-item,
 :root[data-theme='dark'] .tree-btn,
-:root[data-theme='dark'] .folder-add-btn,
 :root[data-theme='dark'] .list-icon-fallback,
 :root[data-theme='dark'] .totp-code-main strong,
 :root[data-theme='dark'] .totp-timer-value {
@@ -41,7 +38,6 @@
 :root[data-theme='dark'] .list-sub,
 :root[data-theme='dark'] .kv-label,
 :root[data-theme='dark'] .standalone-muted,
-:root[data-theme='dark'] .standalone-footer,
 :root[data-theme='dark'] .backup-inline-note,
 :root[data-theme='dark'] .backup-browser-empty,
 :root[data-theme='dark'] .or,
@@ -60,8 +56,6 @@
 :root[data-theme='dark'] .backup-recommendation-inline-note,
 :root[data-theme='dark'] .backup-recommendation-linked-item,
 :root[data-theme='dark'] .backup-inline-suffix,
-:root[data-theme='dark'] .folder-delete-btn,
-:root[data-theme='dark'] .folder-sort-btn,
 :root[data-theme='dark'] .tree-label {
   color: var(--muted);
 }
@@ -70,7 +64,6 @@
 :root[data-theme='dark'] .textarea,
 :root[data-theme='dark'] select.input,
 :root[data-theme='dark'] .search-input,
-:root[data-theme='dark'] .mobile-vault-filter-trigger,
 :root[data-theme='dark'] .dialog input,
 :root[data-theme='dark'] .dialog textarea,
 :root[data-theme='dark'] .dialog select {
@@ -78,13 +71,6 @@
   border-color: var(--line);
   color: var(--text);
   box-shadow: none;
-}
-
-:root[data-theme='dark'] .mobile-vault-filter-trigger:hover,
-:root[data-theme='dark'] .mobile-vault-filter-trigger.active {
-  background: var(--panel-muted);
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--line));
-  color: var(--text);
 }
 
 :root[data-theme='dark'] .input::placeholder,
@@ -110,8 +96,7 @@
   color: var(--muted-strong);
 }
 
-:root[data-theme='dark'] .input:disabled,
-:root[data-theme='dark'] .btn:disabled {
+:root[data-theme='dark'] .input:disabled {
   background: var(--panel-muted);
   border-color: var(--line-soft);
   color: color-mix(in srgb, var(--muted) 62%, transparent);

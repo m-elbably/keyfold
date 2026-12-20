@@ -632,9 +632,6 @@
 
 .settings-category-panel {
   @apply min-w-0;
-  width: 50%;
-  min-width: 700px;
-  max-width: 50%;
   padding: 24px;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -684,6 +681,20 @@
 .settings-category-panel > .settings-section-stack > .settings-submodule:only-child {
   border-bottom: 0;
   padding-bottom: 0;
+}
+
+.settings-submodule.settings-danger-zone {
+  @apply mt-5 rounded-xl border p-4;
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: color-mix(in srgb, var(--danger) 4%, var(--panel));
+}
+
+.settings-submodule.settings-danger-zone:last-child {
+  padding-bottom: 16px;
+}
+
+.settings-danger-zone h3 {
+  color: var(--danger);
 }
 
 .two-step-recovery-warning {
@@ -1630,34 +1641,7 @@
   @apply grid grid-cols-[minmax(0,1fr)_auto] gap-2;
 }
 
-.create-menu-wrap {
-  @apply relative;
-}
-
-.create-menu {
-  @apply absolute inset-s-0 z-20 w-[220px] overflow-hidden rounded-xl border;
-  top: calc(100% + 6px);
-  background: #fff;
-  border-color: var(--line);
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
-  transform-origin: bottom left;
-  animation: menu-in 190ms var(--ease-out-strong) both;
-}
-
-.create-menu-item {
-  @apply flex w-full cursor-pointer items-center gap-2 border-0 px-3 py-[11px] text-start font-semibold;
-  border: none;
-  background: #fff;
-  transition:
-    background-color var(--dur-fast) var(--ease-smooth),
-    color var(--dur-fast) var(--ease-smooth),
-    transform var(--dur-fast) var(--ease-out-soft);
-}
-
-.create-menu-item:hover {
-  background: #f1f5f9;
-  transform: translateX(2px);
-}
+/* The desktop trigger sits at the right edge of the toolbar, so open the menu leftwards. */
 
 .website-row {
   @apply mb-2 grid items-center gap-2 rounded-[18px] border p-1.5;
@@ -1907,7 +1891,7 @@
 }
 
 .authorized-devices-col-device {
-  width: 26%;
+  width: 30%;
 }
 
 .authorized-devices-col-type {
@@ -1919,15 +1903,15 @@
 }
 
 .authorized-devices-col-date {
-  width: 11%;
+  width: 13%;
 }
 
 .authorized-devices-col-trust {
-  width: 11%;
+  width: 13%;
 }
 
 .authorized-devices-col-actions {
-  width: 26%;
+  width: 14%;
 }
 
 .authorized-device-checkbox {
@@ -1951,6 +1935,22 @@
   flex: 0 0 auto;
   padding-inline: 8px;
   white-space: nowrap;
+}
+
+/* Desktop rows show icon buttons (label in the tooltip); the mobile card layout keeps the text. */
+@media (min-width: 1181px) {
+  .authorized-devices-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .authorized-devices-actions .btn-icon {
+    margin: 0;
+  }
+
+  .device-action-label {
+    display: none;
+  }
 }
 
 .input.small {

@@ -1,8 +1,9 @@
+import './lib/storage-migration';
 import { render } from 'preact';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { initI18n } from './lib/i18n';
-import { registerNodeWardenServiceWorker } from './lib/pwa';
+import { registerKeyfoldServiceWorker } from './lib/pwa';
 import './tailwind.css';
 
 const queryClient = new QueryClient({
@@ -13,6 +14,17 @@ const queryClient = new QueryClient({
       staleTime: 30_000,
     },
   },
+});
+
+// A tab opened before a deploy still asks for the old build's lazy chunks,
+// which no longer exist. Reload once to pick up the new build; the timestamp
+// stops a reload loop if the chunk is missing for some other reason.
+window.addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('keyfold.chunkReloadAt') || 0);
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem('keyfold.chunkReloadAt', String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
 });
 
 const root = document.getElementById('root')!;
@@ -29,5 +41,5 @@ function renderApp(): void {
 
 void initI18n().finally(() => {
   renderApp();
-  registerNodeWardenServiceWorker();
+  registerKeyfoldServiceWorker();
 });

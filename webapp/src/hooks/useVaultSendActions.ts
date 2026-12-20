@@ -3,13 +3,13 @@ import { cipherFieldMetadata } from '@/lib/cipher-fields';
 import type { ImportAttachmentFile, ImportResultSummary } from '@/components/ImportPage';
 import type { ExportRequest, ZipAttachmentEntry } from '@/lib/export-formats';
 import {
-  attachNodeWardenEncryptedAttachmentPayload,
+  attachKeyfoldEncryptedAttachmentPayload,
   buildAccountEncryptedBitwardenJsonString,
   buildBitwardenCsvString,
   buildBitwardenZipBytes,
   buildExportFileName,
-  buildNodeWardenAttachmentRecords,
-  buildNodeWardenPlainJsonDocument,
+  buildKeyfoldAttachmentRecords,
+  buildKeyfoldPlainJsonDocument,
   buildPasswordProtectedBitwardenJsonString,
   buildPlainBitwardenJsonString,
   encryptZipBytesWithPassword,
@@ -43,6 +43,8 @@ import {
   encryptFolderImportName,
   getAttachmentDownloadInfo,
   getCipherById,
+  getCipherVersions,
+  restoreCipherVersion,
   hasUnresolvedEncryptedFields,
   importCiphers,
   permanentDeleteCipher,
@@ -57,6 +59,12 @@ import { deriveLoginHash, getPreloginKdfConfig, verifyMasterPassword } from '@/l
 import type { AuthedFetch } from '@/lib/api/shared';
 import { downloadBytesAsFile } from '@/lib/download';
 import type { Cipher, Folder as VaultFolder, Profile, Send, SendDraft, SessionState, VaultDraft } from '@/lib/types';
+
+export interface VaultItemVersion {
+  id: string;
+  createdAt: string;
+  cipher: Cipher;
+}
 
 type Notify = (type: 'success' | 'error' | 'warning', text: string) => void;
 
@@ -480,7 +488,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         onNotify('success', t('txt_vault_synced'));
       },
 
-      async createVaultItem(draft: VaultDraft, attachments: File[] = []) {
+      // Resolves with the new item's id so the vault can select it.
+      async createVaultItem(draft: VaultDraft, attachments: File[] = []): Promise<string | void> {
         if (!session) return;
         try {
           requireOnlineWrite();
@@ -501,6 +510,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
           await decryptAndReplaceOptimistic(optimistic.id, finalCipher);
           void refreshVaultRevisionStamp();
           onNotify('success', t('txt_item_created'));
+          return finalCipher.id;
         } catch (error) {
           patchDecryptedCiphers((prev) => prev.filter((cipher) => cipher.id !== optimistic.id));
           onNotify('error', error instanceof Error ? error.message : t('txt_create_item_failed'));
@@ -511,7 +521,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         }
       },
 
-      async updateVaultItem(cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[] }) {
+      async updateVaultItem(cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[]; silent?: boolean }) {
         if (!session) return;
         try {
           requireOnlineWrite();
@@ -561,7 +571,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
             : updated;
           await decryptAndPatch(finalCipher);
           void refreshVaultRevisionStamp();
-          onNotify('success', t('txt_item_updated'));
+          // Bulk callers report once for all items.
+          if (!options?.silent) onNotify('success', t('txt_item_updated'));
         } catch (error) {
           patchCipherBatch([cipher.id], () => previousCipher, { patchEncrypted: false });
           if (error instanceof Error && error.message === t('txt_item_changed_elsewhere')) {
@@ -573,6 +584,30 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         } finally {
           setUploadingAttachmentName('');
           setAttachmentUploadPercent(null);
+        }
+      },
+
+      async loadVaultItemVersions(cipher: Cipher): Promise<VaultItemVersion[]> {
+        if (!session?.symEncKey || !session?.symMacKey) throw new Error(t('txt_item_history_load_failed'));
+        const versions = await getCipherVersions(authedFetch, cipher.id);
+        const encKey = base64ToBytes(session.symEncKey);
+        const macKey = base64ToBytes(session.symMacKey);
+        return Promise.all(versions.map(async (version) => ({
+          id: version.id,
+          createdAt: version.createdAt,
+          cipher: await decryptSingleCipher(version.cipher, encKey, macKey),
+        })));
+      },
+
+      async restoreVaultItemVersion(cipher: Cipher, versionId: string) {
+        requireOnlineWrite();
+        try {
+          await decryptAndPatch(await restoreCipherVersion(authedFetch, cipher.id, versionId));
+          void refreshVaultRevisionStamp();
+          onNotify('success', t('txt_version_restored'));
+        } catch (error) {
+          onNotify('error', error instanceof Error ? error.message : t('txt_restore_version_failed'));
+          throw error;
         }
       },
 
@@ -805,7 +840,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         }
       },
 
-      async renameFolder(folderId: string, name: string) {
+      // Nesting lives in folder names, so `children` carries the renamed paths of every subfolder.
+      async renameFolder(folderId: string, name: string, children: Array<{ id: string; name: string }> = []) {
         const id = String(folderId || '').trim();
         const nextName = String(name || '').trim();
         if (!id) {
@@ -824,13 +860,16 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         }
         try {
           if (!session) throw new Error(t('txt_vault_key_unavailable'));
-          const updated = await updateFolder(authedFetch, session, id, nextName);
-          upsertEncryptedFolder(updated);
-          patchDecryptedFolders((prev) => prev.map((folder) => (
-            folder.id === id
-              ? { ...folder, name: updated.name || folder.name, decName: nextName, revisionDate: updated.revisionDate }
-              : folder
-          )));
+          // ponytail: one request per subfolder; add a batch endpoint if trees get large
+          for (const rename of [{ id, name: nextName }, ...children]) {
+            const updated = await updateFolder(authedFetch, session, rename.id, rename.name);
+            upsertEncryptedFolder(updated);
+            patchDecryptedFolders((prev) => prev.map((folder) => (
+              folder.id === rename.id
+                ? { ...folder, name: updated.name || folder.name, decName: rename.name, revisionDate: updated.revisionDate }
+                : folder
+            )));
+          }
           void refreshVaultRevisionStamp();
           onNotify('success', t('txt_folder_updated'));
         } catch (error) {
@@ -1120,7 +1159,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         let plainJsonCache: string | null = null;
         let plainJsonDocCache: Record<string, unknown> | null = null;
         let encryptedJsonCache: string | null = null;
-        let nodeWardenAttachmentsCache: ReturnType<typeof buildNodeWardenAttachmentRecords> | null = null;
+        let keyfoldAttachmentsCache: ReturnType<typeof buildKeyfoldAttachmentRecords> | null = null;
 
         const getPlainJson = async () => {
           if (!plainJsonCache) {
@@ -1220,8 +1259,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
           return out;
         };
 
-        const getNodeWardenAttachmentRecords = async () => {
-          if (nodeWardenAttachmentsCache) return nodeWardenAttachmentsCache;
+        const getKeyfoldAttachmentRecords = async () => {
+          if (keyfoldAttachmentsCache) return keyfoldAttachmentsCache;
           const [doc, attachments] = await Promise.all([getPlainJsonDoc(), zipAttachments()]);
           const cipherIndexById = new Map<string, number>();
           const items = Array.isArray(doc.items) ? (doc.items as Array<Record<string, unknown>>) : [];
@@ -1229,8 +1268,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
             const id = String(items[i]?.id || '').trim();
             if (id) cipherIndexById.set(id, i);
           }
-          nodeWardenAttachmentsCache = buildNodeWardenAttachmentRecords(attachments, cipherIndexById);
-          return nodeWardenAttachmentsCache;
+          keyfoldAttachmentsCache = buildKeyfoldAttachmentRecords(attachments, cipherIndexById);
+          return keyfoldAttachmentsCache;
         };
 
         let result: { fileName: string; mimeType: string; bytes: Uint8Array } | null = null;
@@ -1269,21 +1308,21 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
               bytes: new TextEncoder().encode(await getEncryptedJson()),
             };
           }
-        } else if (format === 'nodewarden_json') {
-          const [plainDoc, attachments] = await Promise.all([getPlainJsonDoc(), getNodeWardenAttachmentRecords()]);
-          const nodeWardenDoc = buildNodeWardenPlainJsonDocument(plainDoc, attachments);
+        } else if (format === 'keyfold_json') {
+          const [plainDoc, attachments] = await Promise.all([getPlainJsonDoc(), getKeyfoldAttachmentRecords()]);
+          const keyfoldDoc = buildKeyfoldPlainJsonDocument(plainDoc, attachments);
           result = {
             fileName: buildExportFileName(format),
             mimeType: 'application/json',
-            bytes: new TextEncoder().encode(JSON.stringify(nodeWardenDoc, null, 2)),
+            bytes: new TextEncoder().encode(JSON.stringify(keyfoldDoc, null, 2)),
           };
-        } else if (format === 'nodewarden_encrypted_json') {
+        } else if (format === 'keyfold_encrypted_json') {
           if (request.encryptedJsonMode === 'password') {
-            const [plainDoc, attachments] = await Promise.all([getPlainJsonDoc(), getNodeWardenAttachmentRecords()]);
-            const nodeWardenDoc = buildNodeWardenPlainJsonDocument(plainDoc, attachments);
+            const [plainDoc, attachments] = await Promise.all([getPlainJsonDoc(), getKeyfoldAttachmentRecords()]);
+            const keyfoldDoc = buildKeyfoldPlainJsonDocument(plainDoc, attachments);
             const kdf = await getPreloginKdfConfig(profile?.email || session.email, defaultKdfIterations);
             const encrypted = await buildPasswordProtectedBitwardenJsonString({
-              plaintextJson: JSON.stringify(nodeWardenDoc, null, 2),
+              plaintextJson: JSON.stringify(keyfoldDoc, null, 2),
               password: String(request.filePassword || ''),
               kdf,
             });
@@ -1293,8 +1332,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
               bytes: new TextEncoder().encode(encrypted),
             };
           } else {
-            const [encryptedJson, attachments] = await Promise.all([getEncryptedJson(), getNodeWardenAttachmentRecords()]);
-            const withAttachments = await attachNodeWardenEncryptedAttachmentPayload(
+            const [encryptedJson, attachments] = await Promise.all([getEncryptedJson(), getKeyfoldAttachmentRecords()]);
+            const withAttachments = await attachKeyfoldEncryptedAttachmentPayload(
               encryptedJson,
               attachments,
               session.symEncKey!,

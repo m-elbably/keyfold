@@ -359,11 +359,11 @@
 
 .not-found-wordmark {
   @apply block max-w-full;
-  width: clamp(200px, 38vw, 330px);
-  aspect-ratio: 862 / 102;
-  background: #116ff9;
-  mask: url('/nodewarden-wordmark.svg') center / contain no-repeat;
-  -webkit-mask: url('/nodewarden-wordmark.svg') center / contain no-repeat;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--text);
+  font-size: 34px;
 }
 
 .not-found-code {
@@ -408,7 +408,7 @@
   }
 
   .not-found-wordmark {
-    width: clamp(170px, 52vw, 230px);
+    font-size: 28px;
   }
 
   .not-found-space {
@@ -471,11 +471,11 @@
 
 .standalone-brand-wordmark {
   @apply block max-w-full;
-  width: clamp(200px, 30vw, 340px);
-  aspect-ratio: 862 / 102;
-  background: #116ff9;
-  mask: url('/nodewarden-wordmark.svg') center / contain no-repeat;
-  -webkit-mask: url('/nodewarden-wordmark.svg') center / contain no-repeat;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--text);
+  font-size: 32px;
 }
 
 .standalone-title {
@@ -605,22 +605,4 @@
 .jwt-copy-hint {
   @apply text-[13px] font-bold;
   color: #15803d;
-}
-
-.standalone-footer {
-  @apply w-full text-center text-[13px] text-slate-500;
-}
-
-.standalone-footer a {
-  @apply font-bold no-underline;
-  color: var(--primary-hover);
-}
-
-.standalone-footer a:hover {
-  text-decoration: underline;
-}
-
-.standalone-version {
-  @apply font-bold;
-  color: var(--primary-hover);
 }

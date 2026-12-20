@@ -49,7 +49,6 @@
 .mobile-tab.active,
 .tree-btn.active,
 .list-item.active,
-.sort-menu-item.active,
 .backup-destination-item.active,
 .backup-interval-preset.active,
 .mobile-settings-link.active {
@@ -117,11 +116,7 @@
 :root[data-theme='dark'] .table tr,
 :root[data-theme='dark'] .list-item,
 :root[data-theme='dark'] .input,
-:root[data-theme='dark'] .search-input,
-:root[data-theme='dark'] .create-menu,
-:root[data-theme='dark'] .create-menu-item,
-:root[data-theme='dark'] .sort-menu,
-:root[data-theme='dark'] .sort-menu-item {
+:root[data-theme='dark'] .search-input {
   background: var(--panel);
   border-color: var(--line);
   color: var(--text);
@@ -137,7 +132,7 @@
 :root[data-theme='dark'] .btn-secondary {
   background: var(--panel);
   border-color: var(--line);
-  color: var(--primary);
+  color: var(--text);
 }
 
 :root[data-theme='dark'] .btn-primary {
@@ -153,8 +148,6 @@
 }
 
 :root[data-theme='dark'] .list-item:hover,
-:root[data-theme='dark'] .sort-menu-item:hover,
-:root[data-theme='dark'] .create-menu-item:hover,
 :root[data-theme='dark'] .mobile-settings-link:hover,
 :root[data-theme='dark'] .backup-destination-item:hover,
 :root[data-theme='dark'] .side-link:hover,
@@ -269,30 +262,8 @@ h4 {
   filter: none;
 }
 
-.brand-wordmark,
-.standalone-brand-wordmark,
-.not-found-wordmark {
-  background: var(--text);
-}
-
 .topbar-actions {
   gap: 8px;
-}
-
-.user-chip {
-  height: 32px;
-  max-width: 280px;
-  border-radius: var(--radius-md);
-  background: var(--panel-soft);
-  color: var(--muted-strong);
-  box-shadow: none;
-}
-
-.user-chip span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .app-main {
@@ -358,9 +329,7 @@ h4 {
   box-shadow: none;
 }
 
-
 .list-item.active,
-.sort-menu-item.active,
 .backup-destination-item.active,
 .backup-interval-preset.active,
 .mobile-settings-link.active {
@@ -370,9 +339,7 @@ h4 {
   box-shadow: none;
 }
 
-.nav-layout-menu,
-.sort-menu,
-.create-menu {
+.nav-layout-menu {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
 }
@@ -527,12 +494,17 @@ h4 {
 }
 
 .btn {
-  height: 38px;
-  min-width: 38px;
+  height: 36px;
+  min-width: 36px;
   border-radius: var(--radius-md);
   font-size: 14px;
   box-shadow: none;
   touch-action: manipulation;
+}
+
+.btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .btn.small,
@@ -548,48 +520,42 @@ h4 {
   font-size: 16px;
 }
 
+/* Flat buttons: hover only shifts colour; no lift, glow or gradient. */
 .btn-primary {
   background: var(--primary);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-hover);
-  box-shadow: 0 10px 22px color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
 .btn-secondary {
   background: var(--panel);
   border-color: var(--line);
-  color: var(--primary-strong);
+  color: var(--text);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary) 6%, var(--panel));
-  border-color: color-mix(in srgb, var(--primary) 26%, var(--line));
+  background: var(--panel-muted);
+  border-color: color-mix(in srgb, var(--text) 18%, var(--line));
 }
 
 .btn-danger {
-  background: color-mix(in srgb, var(--danger) 5%, var(--panel));
-  border-color: color-mix(in srgb, var(--danger) 24%, var(--line));
+  background: var(--panel);
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
   color: var(--danger);
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 10%, var(--panel));
-  border-color: color-mix(in srgb, var(--danger) 38%, var(--line));
-}
-
-.btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(0) scale(0.98);
+  filter: brightness(0.96);
 }
-
 
 .sidebar-block {
   margin-bottom: 8px;
@@ -606,9 +572,6 @@ h4 {
   padding: 8px 10px;
 }
 
-.folder-delete-btn,
-.folder-sort-btn,
-.folder-add-btn,
 .search-clear-btn,
 .input-icon-btn,
 .eye-btn,
@@ -733,7 +696,6 @@ h4 {
 }
 
 .kv-line,
-.kv-row,
 .attachment-row,
 .custom-field-card,
 .table th,
@@ -741,7 +703,6 @@ h4 {
   border-color: var(--line-soft);
 }
 
-.kv-label,
 .kv-line > span,
 .table th {
   color: var(--muted);
@@ -860,8 +821,6 @@ textarea {
 .mobile-settings-link,
 .backup-destination-item,
 .backup-browser-entry,
-.sort-menu-item,
-.create-menu-item,
 .nav-layout-option {
   font-size: var(--font-sm);
   font-weight: 600;
@@ -908,7 +867,6 @@ textarea {
 .btn,
 .input,
 .search-input,
-.user-chip,
 .network-status-badge {
   font-weight: 600;
   letter-spacing: 0;
@@ -966,8 +924,6 @@ textarea {
 :root[data-theme='dark'] .list-item,
 :root[data-theme='dark'] .input,
 :root[data-theme='dark'] .search-input,
-:root[data-theme='dark'] .create-menu,
-:root[data-theme='dark'] .sort-menu,
 :root[data-theme='dark'] .nav-layout-menu {
   background: var(--panel);
   border-color: var(--line);
@@ -1156,7 +1112,7 @@ textarea {
   }
 
   .standalone-brand-wordmark {
-    width: clamp(176px, 58vw, 244px);
+    font-size: 26px;
   }
 
   .field {
@@ -1201,7 +1157,6 @@ textarea {
 .toolbar.actions .btn.small,
 .actions .btn.small,
 .topbar-actions .btn,
-.list-icon-btn,
 .sort-trigger,
 .mobile-fab-trigger,
 .website-remove-btn,
@@ -1221,8 +1176,6 @@ input[type='file'].input::file-selector-button {
 .input-icon-btn,
 .eye-btn,
 .search-clear-btn,
-.folder-delete-btn,
-.folder-sort-btn,
 .domain-rule-mini-btn,
 .domain-rule-icon-btn {
   border-radius: var(--radius-md);
@@ -1493,5 +1446,463 @@ input[type='file'].input::file-selector-button {
     color: var(--muted);
     font-size: 12px;
     font-weight: 800;
+  }
+}
+
+/* ---- Clean data tables (desktop): flat rows, hairline dividers, compact right-aligned actions ---- */
+@media (min-width: 1181px) {
+  .table {
+    border-collapse: collapse;
+    border-spacing: 0;
+  }
+
+  .table th {
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line-soft);
+    vertical-align: middle;
+  }
+
+  .table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .table tbody tr:hover td {
+    background: color-mix(in srgb, var(--text) 2.5%, transparent);
+  }
+
+  .table th.table-actions-head {
+    text-align: end;
+  }
+
+  .table-row-actions {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+}
+
+/* Small status badges used in admin tables. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--muted-strong);
+}
+
+.status-pill.ok {
+  background: color-mix(in srgb, #16a34a 14%, transparent);
+  color: #15803d;
+}
+
+.status-pill.bad {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.status-pill.accent {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary-strong);
+}
+
+:root[data-theme='dark'] .status-pill.ok {
+  color: #4ade80;
+}
+
+/* Invite form sits inline under the card header instead of in its own boxed panel. */
+.invite-toolbar {
+  padding: 0;
+  border: 0;
+}
+
+/* Cloud backup (desktop): destinations + manual backup share one left rail so the detail
+   panel is wide enough (>820px container) to show the remote backups as a table. */
+@media (min-width: 1181px) {
+  .backup-grid {
+    grid-template-columns: 300px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .backup-destination-sidebar {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .backup-operations-sidebar {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+  }
+
+  .backup-detail-panel {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* Interval presets: one segmented row beside the hours input instead of a 2x2 pill grid. */
+@media (min-width: 1181px) {
+  .backup-interval-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .backup-interval-presets {
+    display: flex;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .backup-interval-preset {
+    height: 34px;
+    min-width: 38px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 0;
+    background: var(--panel);
+    color: var(--muted-strong);
+  }
+
+  .backup-interval-preset + .backup-interval-preset {
+    border-inline-start: 1px solid var(--line);
+  }
+}
+
+/* ---- Dialogs: left-aligned, normal type scale, actions in a footer row ---- */
+.dialog-card {
+  position: relative;
+  padding: 22px 24px 20px;
+  text-align: start;
+  background: var(--panel);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+.dialog-card > .dialog-title,
+.dialog-card .dialog-title {
+  margin: 0 40px 6px 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+[dir='rtl'] .dialog-card .dialog-title {
+  margin: 0 0 6px 40px;
+}
+
+.dialog-message {
+  margin-bottom: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted-strong);
+}
+
+.dialog-btn {
+  height: 40px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.dialog-actions .dialog-btn {
+  width: auto;
+  min-width: 96px;
+  margin-top: 0;
+}
+
+.dialog-close-btn {
+  top: 14px;
+  inset-inline-end: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+
+/* Warning dialogs keep their centered alert layout. */
+.dialog-card.warning,
+.dialog-card.warning .dialog-title {
+  text-align: center;
+}
+
+.dialog-card.warning .dialog-title {
+  margin-inline: 40px;
+}
+
+.dialog-card.warning .dialog-actions {
+  justify-content: center;
+}
+
+@media (max-width: 640px) {
+  .dialog-actions .dialog-btn {
+    flex: 1;
+  }
+}
+
+/* ---- Slide-over drawers (vault item, editor, sends): one flat panel like Account Settings.
+   Sections are separated by hairlines instead of floating cards; the close button stays
+   pinned top-right and the item actions stay pinned to the bottom. ---- */
+@media (min-width: 1181px) {
+
+  /* First section is the item title: leave room for the close button. */
+}
+
+/* Folders / filters slide-over: same flat panel as the item drawer. */
+
+/* ---- Icon actions: row-level buttons show only their icon (name in the tooltip / aria-label). ---- */
+.btn.icon-only,
+.kv-actions .btn.small {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  gap: 0;
+  font-size: 0;
+  border-radius: var(--radius-md);
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-strong);
+}
+
+.btn.icon-only:hover:not(:disabled),
+.kv-actions .btn.small:hover:not(:disabled) {
+  background: var(--panel-muted);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.btn.icon-only .btn-icon,
+.kv-actions .btn.small .btn-icon {
+  margin: 0;
+}
+
+.kv-actions {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+
+/* Remove actions turn red on hover so they read as destructive. */
+.website-remove-btn.icon-only:hover:not(:disabled),
+.custom-field-remove.icon-only:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
+}
+
+/* Website rows: [address][match][↑][↓][×] on one line. */
+.website-row,
+.mobile-detail-sheet .website-row {
+  grid-template-columns: minmax(0, 1fr) minmax(96px, 140px) auto auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.website-row .input {
+  height: 36px;
+}
+
+.website-match-select {
+  padding-block: 0;
+}
+
+.website-order-actions {
+  display: flex;
+  gap: 0;
+}
+
+.website-order-btn.icon-only {
+  width: 28px;
+  min-width: 28px;
+}
+
+.website-order-btn.icon-only:disabled {
+  opacity: 0.3;
+}
+
+/* Icon-only danger / primary keep their meaning through the icon colour. */
+.btn-danger.icon-only {
+  color: var(--danger);
+}
+
+.btn-danger.icon-only:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--panel));
+}
+
+.btn-primary.icon-only {
+  color: var(--primary);
+}
+
+.btn-primary.icon-only:hover:not(:disabled) {
+  color: var(--primary-strong);
+  background: color-mix(in srgb, var(--primary) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--line));
+}
+
+/* ── Design system: final layer ──
+   One size set for controls (sm 30 / md 34 / lg 42), one focus ring, flat surfaces. */
+
+.btn {
+  height: 34px;
+  gap: 6px;
+  padding-inline: 14px;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.btn.small,
+.topbar-actions .btn {
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.btn.icon-only {
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+}
+
+.btn.full {
+  height: 42px;
+  font-size: 15px;
+}
+
+.btn:focus-visible,
+.explorer-icon-btn:focus-visible,
+.explorer-row-more:focus-visible,
+.explorer-twisty:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.input,
+.search-input {
+  height: 38px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-base);
+  transform: none;
+}
+
+.input:focus,
+.search-input:focus {
+  border-color: var(--primary);
+  box-shadow: var(--focus-ring);
+  transform: none;
+}
+
+textarea.input,
+.textarea {
+  height: auto;
+  min-height: 88px;
+}
+
+.field > span:first-child {
+  color: var(--muted-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* Vault detail and editor inside the detail pane */
+.route-stage-centered > .vault-explorer-grid {
+  max-width: 1600px;
+}
+
+/* The vault fills the stage from the left, so the folder tree sits next to the app bar. */
+.route-stage-centered > .vault-keepass-grid {
+  max-width: none;
+}
+
+.detail-pane .card {
+  margin-bottom: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: none;
+}
+
+.detail-pane .card > h4,
+.detail-pane .section-head h4 {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.detail-pane .section-head {
+  margin-bottom: 6px;
+}
+
+.detail-pane .section-head h4 {
+  margin-bottom: 0;
+}
+
+.detail-title {
+  font-size: var(--font-xl);
+  font-weight: 700;
+}
+
+.detail-toolbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The editor keeps Save / Cancel in reach while scrolling. */
+.detail-pane .detail-actions,
+.mobile-detail-sheet .detail-actions {
+  position: sticky;
+  bottom: -16px;
+  z-index: 2;
+  margin: 0 -16px -16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.mobile-detail-sheet .detail-actions {
+  bottom: -18px;
+  margin: 0 0 -18px;
+}
+
+@media (max-width: 1180px) {
+
+  .detail-toolbar {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
