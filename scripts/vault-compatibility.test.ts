@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import { StorageService } from '../src/services/storage';
 import { handleAuthenticatedRoute } from '../src/router-authenticated';
 import { handlePublicUploadAttachment } from '../src/handlers/attachments';
@@ -38,6 +39,7 @@ async function fixture(ctx: TestContext) {
     CREATE TABLE folders(id TEXT PRIMARY KEY, user_id TEXT, name TEXT,
       created_at TEXT, updated_at TEXT);
     CREATE TABLE devices(user_id TEXT, push_token TEXT);
+    CREATE TABLE cipher_versions(id TEXT PRIMARY KEY, cipher_id TEXT, user_id TEXT, data TEXT, created_at TEXT);
   `);
   const db: any = {
     batch: (statements: { run(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement.run())),
@@ -436,4 +438,93 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.name, itemEnc, itemMac), 'Initial title');
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
+});
+
+test('item history keeps the replaced copies, caps them, and restores content without touching folder state', async (ctx) => {
+  const f = await fixture(ctx);
+  const path = `/api/ciphers/${id}`;
+  const nameOf = async (cipher: any) => decryptStr(cipher.name, enc, mac);
+  const versions = async (cipherId = id) => {
+    const response = await f.route(`/api/ciphers/${cipherId}/versions`, 'GET');
+    return { status: response.status, data: response.ok ? (await response.json() as any).data : [] };
+  };
+
+  assert.equal((await f.route(path, 'PUT', { type: 1, name: await encrypt('Second'), login: f.base.login })).status, 200);
+  const first = await versions();
+  assert.equal(first.data.length, 1);
+  assert.equal(await nameOf(first.data[0].cipher), 'Initial title');
+  assert.equal((await versions(otherId)).status, 404, 'another user\'s item has no visible history');
+
+  await f.storage.saveCipher({ ...(await f.storage.getCipherForUser(id, owner))!, favorite: true });
+  const restored = await f.route(`${path}/versions/${first.data[0].id}/restore`, 'POST');
+  assert.equal(restored.status, 200);
+  const current = (await f.storage.getCipherForUser(id, owner))!;
+  assert.equal(await nameOf(current), 'Initial title');
+  assert.equal(current.favorite, true, 'restore keeps the current favorite state');
+  const afterRestore = await versions();
+  assert.equal(afterRestore.data.length, 2);
+  assert.equal(await nameOf(afterRestore.data[0].cipher), 'Second', 'the replaced copy becomes the newest version');
+
+  for (let i = 0; i < 25; i += 1) {
+    assert.equal((await f.route(path, 'PUT', { type: 1, name: await encrypt(`Edit ${i}`), login: f.base.login })).status, 200);
+  }
+  const capped = await versions();
+  assert.equal(capped.data.length, 20);
+  assert.equal(await nameOf(capped.data[0].cipher), 'Edit 23');
+
+  assert.equal((await f.route(`${path}/versions/00000000-0000-4000-8000-0000000000ff/restore`, 'POST')).status, 404);
+  const oldKeyVersion = capped.data[0].id;
+  f.sqlite.prepare('UPDATE cipher_versions SET data = json_set(data, \'$.key\', ?) WHERE id = ?').run(await encrypt('old-item-key'), oldKeyVersion);
+  await f.storage.saveAttachment(f.attachment as any);
+  assert.equal((await f.route(`${path}/versions/${oldKeyVersion}/restore`, 'POST')).status, 409, 'an older item key cannot open current attachments');
+});
+
+test('item history is empty before the first edit, and versions stay with their own item', async (ctx) => {
+  const f = await fixture(ctx);
+  const list = await f.route(`/api/ciphers/${id}/versions`, 'GET');
+  assert.equal(list.status, 200);
+  assert.deepEqual((await list.json() as any).data, []);
+
+  assert.equal((await f.route(`/api/ciphers/${id}`, 'PUT', { type: 1, name: await encrypt('Second'), login: f.base.login })).status, 200);
+  const [version] = (await (await f.route(`/api/ciphers/${id}/versions`, 'GET')).json() as any).data;
+  // Another user's item path cannot reach this version, even with its id.
+  assert.equal((await f.route(`/api/ciphers/${otherId}/versions/${version.id}/restore`, 'POST')).status, 404);
+  // Unknown item ids are 404 for both listing and restoring.
+  const missing = '00000000-0000-4000-8000-0000000000aa';
+  assert.equal((await f.route(`/api/ciphers/${missing}/versions`, 'GET')).status, 404);
+  assert.equal((await f.route(`/api/ciphers/${missing}/versions/${version.id}/restore`, 'POST')).status, 404);
+});
+
+test('an item in trash must be restored before an older version can be', async (ctx) => {
+  const f = await fixture(ctx);
+  assert.equal((await f.route(`/api/ciphers/${id}`, 'PUT', { type: 1, name: await encrypt('Second'), login: f.base.login })).status, 200);
+  const [version] = (await (await f.route(`/api/ciphers/${id}/versions`, 'GET')).json() as any).data;
+  await f.storage.saveCipher({ ...(await f.storage.getCipherForUser(id, owner))!, deletedAt: '2026-11-01T00:00:00.000Z' });
+  assert.equal((await f.route(`/api/ciphers/${id}/versions/${version.id}/restore`, 'POST')).status, 400);
+  assert.equal(await decryptStr((await f.storage.getCipherForUser(id, owner))!.name, enc, mac), 'Second', 'nothing changed');
+});
+
+test('a restore that races another edit is refused instead of overwriting it', async (ctx) => {
+  const f = await fixture(ctx);
+  assert.equal((await f.route(`/api/ciphers/${id}`, 'PUT', { type: 1, name: await encrypt('Second'), login: f.base.login })).status, 200);
+  const [version] = (await (await f.route(`/api/ciphers/${id}/versions`, 'GET')).json() as any).data;
+  // The handler builds its own StorageService, so simulate the lost race on the class.
+  const original = StorageService.prototype.updateCipherIfUnchanged;
+  StorageService.prototype.updateCipherIfUnchanged = async () => false;
+  ctx.after(() => { StorageService.prototype.updateCipherIfUnchanged = original; });
+  const response = await f.route(`/api/ciphers/${id}/versions/${version.id}/restore`, 'POST');
+  assert.equal(response.status, 409);
+});
+
+test('permanently deleting an item deletes its history (production schema, foreign keys on)', () => {
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('PRAGMA foreign_keys = ON');
+  sqlite.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
+  const now = '2026-12-20T00:00:00.000Z';
+  sqlite.prepare('INSERT INTO users(id, email, master_password_hash, key, kdf_type, kdf_iterations, security_stamp, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(owner, 'o@example.test', 'h', 'k', 0, 600000, 's', now, now);
+  sqlite.prepare('INSERT INTO ciphers(id, user_id, type, data, created_at, updated_at) VALUES(?,?,?,?,?,?)').run(id, owner, 1, '{}', now, now);
+  sqlite.prepare('INSERT INTO cipher_versions(id, cipher_id, user_id, data, created_at) VALUES(?,?,?,?,?)').run('v1', id, owner, '{}', now);
+  sqlite.prepare('DELETE FROM ciphers WHERE id = ?').run(id);
+  assert.equal((sqlite.prepare('SELECT COUNT(*) AS n FROM cipher_versions').get() as any).n, 0);
 });

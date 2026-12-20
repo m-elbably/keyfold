@@ -1,4 +1,5 @@
 import type { Cipher } from '../types';
+import { generateUUID } from '../utils/uuid';
 
 function normalizeOptionalId(value: unknown): string | null {
   if (value == null) return null;
@@ -165,6 +166,54 @@ export async function updateCipherIfUnchanged(
     cipher.archivedAt ?? null, cipher.deletedAt, cipher.id, cipher.userId, expectedUpdatedAt
   ).run();
   return result.meta.changes === 1;
+}
+
+// --- Item history ---
+// Each content edit stores the previous encrypted copy. The server cannot read it;
+// it stays decryptable because the account key is never rotated here.
+// ponytail: if user-key rotation is ever added, delete the user's cipher_versions on rotation.
+export const CIPHER_VERSION_LIMIT = 20;
+
+export interface CipherVersion {
+  id: string;
+  createdAt: string;
+  cipher: Cipher;
+}
+
+export async function saveCipherVersion(db: D1Database, cipher: Cipher): Promise<void> {
+  await db.batch([
+    db.prepare('INSERT INTO cipher_versions(id, cipher_id, user_id, data, created_at) VALUES(?, ?, ?, ?, ?)')
+      .bind(generateUUID(), cipher.id, cipher.userId, JSON.stringify(cipher), cipher.updatedAt),
+    db.prepare(
+      'DELETE FROM cipher_versions WHERE cipher_id = ? AND id NOT IN ' +
+      '(SELECT id FROM cipher_versions WHERE cipher_id = ? ORDER BY created_at DESC LIMIT ?)'
+    ).bind(cipher.id, cipher.id, CIPHER_VERSION_LIMIT),
+  ]);
+}
+
+function parseVersionRow(row: { id: string; data: string; created_at: string } | null): CipherVersion | null {
+  if (!row) return null;
+  try {
+    return { id: row.id, createdAt: row.created_at, cipher: JSON.parse(row.data) as Cipher };
+  } catch {
+    return null;
+  }
+}
+
+export async function listCipherVersions(db: D1Database, cipherId: string, userId: string): Promise<CipherVersion[]> {
+  const result = await db
+    .prepare('SELECT id, data, created_at FROM cipher_versions WHERE cipher_id = ? AND user_id = ? ORDER BY created_at DESC')
+    .bind(cipherId, userId)
+    .all<{ id: string; data: string; created_at: string }>();
+  return (result.results || []).map(parseVersionRow).filter((v): v is CipherVersion => !!v);
+}
+
+export async function getCipherVersion(db: D1Database, versionId: string, cipherId: string, userId: string): Promise<CipherVersion | null> {
+  const row = await db
+    .prepare('SELECT id, data, created_at FROM cipher_versions WHERE id = ? AND cipher_id = ? AND user_id = ?')
+    .bind(versionId, cipherId, userId)
+    .first<{ id: string; data: string; created_at: string }>();
+  return parseVersionRow(row);
 }
 
 function sanitizeIds(ids: string[]): string[] {

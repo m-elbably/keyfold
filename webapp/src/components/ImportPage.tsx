@@ -3,7 +3,7 @@ import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { createPortal } from 'preact/compat';
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
 import { BlobReader, Uint8ArrayWriter, ZipReader, configure as configureZipJs } from '@zip.js/zip.js';
-import { Download, FileUp } from 'lucide-preact';
+import { Download, FileUp, X } from 'lucide-preact';
 import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
 import type { CiphersImportPayload } from '@/lib/api/vault';
 import {
@@ -75,7 +75,7 @@ const COMMON_IMPORT_SOURCE_IDS: ImportSourceId[] = [
   'bitwarden_json',
   'bitwarden_csv',
   'bitwarden_zip',
-  'nodewarden_json',
+  'keyfold_json',
   'onepassword_1pux',
   'onepassword_1pif',
   'onepassword_mac_csv',
@@ -284,7 +284,7 @@ async function readImportText(file: File, source: ImportSourceId): Promise<strin
 
 interface PendingPasswordImportContext {
   parsed: BitwardenPasswordProtectedInput;
-  source: 'bitwarden_json' | 'nodewarden_json' | 'bitwarden_zip';
+  source: 'bitwarden_json' | 'keyfold_json' | 'bitwarden_zip';
   attachments: ImportAttachmentFile[];
 }
 
@@ -394,7 +394,7 @@ async function readBitwardenZipPayload(
   }
 }
 
-function parseNodeWardenAttachmentArray(raw: unknown): ImportAttachmentFile[] {
+function parseKeyfoldAttachmentArray(raw: unknown): ImportAttachmentFile[] {
   if (!Array.isArray(raw)) return [];
   const out: ImportAttachmentFile[] = [];
   for (const entry of raw) {
@@ -482,12 +482,13 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
     );
   }
 
-  async function extractNodeWardenAttachments(parsed: unknown): Promise<ImportAttachmentFile[]> {
+  async function extractKeyfoldAttachments(parsed: unknown): Promise<ImportAttachmentFile[]> {
     if (!isRecord(parsed)) return [];
-    const direct = parseNodeWardenAttachmentArray(parsed.nodewardenAttachments);
+    // Exports made before the rename use nodewarden* field names.
+    const direct = parseKeyfoldAttachmentArray(parsed.keyfoldAttachments ?? parsed.nodewardenAttachments);
     if (direct.length) return direct;
 
-    const encryptedPayload = String(parsed.nodewardenAttachmentsEnc || '').trim();
+    const encryptedPayload = String(parsed.keyfoldAttachmentsEnc || parsed.nodewardenAttachmentsEnc || '').trim();
     if (!encryptedPayload) return [];
     if (!accountKeys?.encB64 || !accountKeys?.macB64) {
       throw new Error(t('txt_vault_key_unavailable'));
@@ -496,18 +497,18 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
     const accountMac = base64ToBytes(accountKeys.macB64);
     const plain = await decryptStr(encryptedPayload, accountEnc, accountMac);
     const unpacked = JSON.parse(plain) as Record<string, unknown>;
-    return parseNodeWardenAttachmentArray(unpacked.nodewardenAttachments);
+    return parseKeyfoldAttachmentArray(unpacked.keyfoldAttachments ?? unpacked.nodewardenAttachments);
   }
 
-  async function runNodeWardenJsonImport(parsed: unknown, extraAttachments: ImportAttachmentFile[] = []): Promise<ImportResultSummary> {
-    const bundled = await extractNodeWardenAttachments(parsed);
+  async function runKeyfoldJsonImport(parsed: unknown, extraAttachments: ImportAttachmentFile[] = []): Promise<ImportResultSummary> {
+    const bundled = await extractKeyfoldAttachments(parsed);
     return runBitwardenJsonImport(parsed, [...bundled, ...extraAttachments]);
   }
 
   async function processPasswordProtectedImport(ctx: PendingPasswordImportContext): Promise<ImportResultSummary> {
     const parsed = await decryptPasswordProtectedExport(ctx.parsed, importPassword);
-    if (ctx.source === 'nodewarden_json') {
-      return runNodeWardenJsonImport(parsed, ctx.attachments);
+    if (ctx.source === 'keyfold_json') {
+      return runKeyfoldJsonImport(parsed, ctx.attachments);
     }
     return runBitwardenJsonImport(parsed, ctx.attachments);
   }
@@ -555,7 +556,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
       }
 
       const text = await readImportText(file, source);
-      if (source === 'bitwarden_json' || source === 'nodewarden_json') {
+      if (source === 'bitwarden_json' || source === 'keyfold_json') {
         let parsed: unknown;
         try {
           parsed = JSON.parse(text);
@@ -573,8 +574,8 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
           return;
         }
         const summary =
-          source === 'nodewarden_json'
-            ? await runNodeWardenJsonImport(parsed)
+          source === 'keyfold_json'
+            ? await runKeyfoldJsonImport(parsed)
             : await runBitwardenJsonImport(parsed);
         setImportSummary(summary);
       } else {
@@ -659,7 +660,7 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
   const exportNeedsMode =
     exportFormat === 'bitwarden_encrypted_json' ||
     exportFormat === 'bitwarden_encrypted_json_zip' ||
-    exportFormat === 'nodewarden_encrypted_json';
+    exportFormat === 'keyfold_encrypted_json';
   const exportNeedsFilePassword = exportNeedsMode && encryptedJsonMode === 'password';
   const exportIsZip = exportFormat === 'bitwarden_json_zip' || exportFormat === 'bitwarden_encrypted_json_zip';
 
@@ -956,11 +957,11 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
           <section className="dialog-card import-summary-dialog" role="dialog" aria-modal="true" aria-label={t('txt_import_success')}>
             <button
               type="button"
-              className="import-summary-close"
+              className="dialog-close-btn"
               onClick={() => setImportSummary(null)}
               aria-label={t('txt_close')}
             >
-              X
+              <X size={18} />
             </button>
             <h3 className="dialog-title">{t('txt_import_success')}</h3>
             <div className="dialog-message">{t('txt_import_success_number_of_items', { count: importSummary.totalItems })}</div>

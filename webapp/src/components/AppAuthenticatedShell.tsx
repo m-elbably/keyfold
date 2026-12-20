@@ -1,12 +1,35 @@
-import { ChevronDown, Clock3, Folder as FolderIcon, KeyRound, Lock, LogOut, Send as SendIcon, Settings as SettingsIcon, ShieldUser, Sparkles } from 'lucide-preact';
+import {
+  ArrowDownUp,
+  Clock3,
+  DatabaseBackup,
+  Folder as FolderIcon,
+  Globe,
+  KeyRound,
+  Lock,
+  LogOut,
+  MonitorSmartphone,
+  Moon,
+  ScrollText,
+  Search,
+  Send as SendIcon,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  ShieldUser,
+  Sparkles,
+  Sun,
+  UserCog,
+} from 'lucide-preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Link } from 'wouter';
 import AppMainRoutes from '@/components/AppMainRoutes';
+import CommandPalette from '@/components/CommandPalette';
 import NetworkStatusBadge from '@/components/NetworkStatusBadge';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import type { AppMainRoutesProps } from '@/components/AppMainRoutes';
 import { t } from '@/lib/i18n';
 import type { Profile } from '@/lib/types';
+import { BRAND } from '@shared/brand';
 
 interface AppAuthenticatedShellProps {
   profile: Profile | null;
@@ -38,10 +61,30 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
   const routeAnimationKey = props.isImportRoute ? props.importRoute : props.location;
   const isDomainRulesRoute = props.location === '/settings/domain-rules';
   const isLogRoute = props.location === '/logs';
+  // Table pages open straight on their toolbar (no page title) and get the wider column.
+  const isTableRoute = isLogRoute || props.location === '/sends' || props.location.startsWith('/vault');
+  // Domain rules and password security already open with their own title block.
+  const showPageHeader = !isTableRoute && !isDomainRulesRoute && props.location !== '/security/password-health';
+  const isRoomyRoute = isTableRoute || props.location === '/backup' || props.location === DEVICE_MANAGEMENT_ROUTE || props.location === LEGACY_DEVICE_MANAGEMENT_ROUTE;
   const isAdmin = isAdminProfile(props.profile);
   const deviceManagementActive = props.location === DEVICE_MANAGEMENT_ROUTE || props.location === LEGACY_DEVICE_MANAGEMENT_ROUTE;
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+  // Ctrl/Cmd+K opens the command palette from anywhere, including text fields.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+  useEffect(() => setPaletteOpen(false), [props.location]);
 
   // Close the account menu on navigation, outside click or Escape.
   useEffect(() => setMenuOpen(false), [props.location]);
@@ -61,68 +104,78 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
     };
   }, [menuOpen]);
 
-  const tabs: Array<{ href: string; label: string; active: boolean }> = [
-    { href: '/vault', label: t('nav_vault_items'), active: props.location === '/vault' },
-    { href: '/vault/totp', label: t('txt_verification_code'), active: props.location === '/vault/totp' },
-    { href: '/sends', label: t('nav_sends'), active: props.location === '/sends' },
-    { href: '/generator', label: t('nav_generator'), active: props.location === '/generator' },
-    { href: '/security/password-health', label: t('nav_password_security'), active: props.location === '/security/password-health' },
+  type NavLink = { href: string; label: string; active: boolean; icon: ComponentChildren };
+  const tabs: NavLink[] = [
+    { href: '/vault', label: t('nav_vault_items'), active: props.location === '/vault', icon: <KeyRound size={19} /> },
+    { href: '/vault/totp', label: t('txt_verification_code'), active: props.location === '/vault/totp', icon: <Clock3 size={19} /> },
+    { href: '/sends', label: t('nav_sends'), active: props.location === '/sends', icon: <SendIcon size={19} /> },
+    { href: '/generator', label: t('nav_generator'), active: props.location === '/generator', icon: <Sparkles size={19} /> },
+    { href: '/security/password-health', label: t('nav_password_security'), active: props.location === '/security/password-health', icon: <ShieldCheck size={19} /> },
   ];
 
-  const menuLinks: Array<{ href: string; label: string; active: boolean }> = [
-    { href: props.settingsAccountRoute, label: t('nav_account_settings'), active: props.location === props.settingsAccountRoute },
-    { href: DEVICE_MANAGEMENT_ROUTE, label: t('nav_device_management'), active: deviceManagementActive },
-    { href: '/settings/domain-rules', label: t('nav_domain_rules'), active: isDomainRulesRoute },
-    { href: props.importRoute, label: t('nav_import_export'), active: props.isImportRoute },
+  const menuLinks: NavLink[] = [
+    { href: props.settingsAccountRoute, label: t('nav_account_settings'), active: props.location === props.settingsAccountRoute, icon: <UserCog size={15} /> },
+    { href: DEVICE_MANAGEMENT_ROUTE, label: t('nav_device_management'), active: deviceManagementActive, icon: <MonitorSmartphone size={15} /> },
+    { href: '/settings/domain-rules', label: t('nav_domain_rules'), active: isDomainRulesRoute, icon: <Globe size={15} /> },
+    { href: props.importRoute, label: t('nav_import_export'), active: props.isImportRoute, icon: <ArrowDownUp size={15} /> },
   ];
-  const adminLinks = isAdmin
+  const adminLinks: NavLink[] = isAdmin
     ? [
-        { href: '/backup', label: t('nav_backup_strategy'), active: props.location === '/backup' },
-        { href: '/admin', label: t('nav_admin_panel'), active: props.location === '/admin' },
-        { href: '/logs', label: t('nav_log_center'), active: isLogRoute },
+        { href: '/backup', label: t('nav_backup_strategy'), active: props.location === '/backup', icon: <DatabaseBackup size={15} /> },
+        { href: '/admin', label: t('nav_admin_panel'), active: props.location === '/admin', icon: <ShieldUser size={15} /> },
+        { href: '/logs', label: t('nav_log_center'), active: isLogRoute, icon: <ScrollText size={15} /> },
       ]
     : [];
   const menuActive = [...menuLinks, ...adminLinks].some((link) => link.active);
+  const email = props.profile?.email || '';
+  const paletteShortcut = isMac ? '⌘K' : 'Ctrl K';
 
   return (
     <div className="app-page">
       <div className="app-shell">
-        <header className="topbar">
-          <div className="brand">
-            <img src="/nodewarden-logo.svg" alt="NodeWarden logo" className="brand-logo" />
-            <span className="brand-wordmark" role="img" aria-label="NodeWarden" />
-            <span className="mobile-page-title">{props.currentPageTitle}</span>
-          </div>
-          <nav className="top-nav" aria-label={t('txt_menu')}>
+        <aside className="side-rail" aria-label={t('txt_menu')}>
+          <Link href="/vault" className="side-rail-brand" title={BRAND.name} aria-label={BRAND.name}>
+            <img src="/brand-mark.svg" alt="" />
+          </Link>
+          <nav className="side-rail-nav">
             {tabs.map((tab) => (
-              <Link key={tab.href} href={tab.href} className={`top-nav-link ${tab.active ? 'active' : ''}`} aria-current={tab.active ? 'page' : undefined}>
-                {tab.label}
+              <Link key={tab.href} href={tab.href} className={`side-rail-link ${tab.active ? 'active' : ''}`} aria-current={tab.active ? 'page' : undefined} title={tab.label}>
+                {tab.icon}
+                <span>{tab.label}</span>
               </Link>
             ))}
           </nav>
-          <div className="topbar-actions">
-            <NetworkStatusBadge />
-            <ThemeSwitch checked={props.darkMode} title={props.themeToggleTitle} onToggle={props.onToggleTheme} />
-            <button type="button" className="btn btn-secondary small topbar-icon-btn" aria-label={t('txt_lock')} title={t('txt_lock')} onClick={props.onLock}>
-              <Lock size={15} className="btn-icon" />
+          <div className="side-rail-foot">
+            <button type="button" className="side-rail-btn" title={`${t('txt_search_everything')} (${paletteShortcut})`} aria-label={t('txt_search_everything')} onClick={() => setPaletteOpen(true)}>
+              <Search size={18} />
             </button>
+            <button type="button" className="side-rail-btn" title={props.themeToggleTitle} aria-label={props.themeToggleTitle} onClick={props.onToggleTheme}>
+              {props.darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button type="button" className="side-rail-btn" title={t('txt_lock')} aria-label={t('txt_lock')} onClick={props.onLock}>
+              <Lock size={18} />
+            </button>
+            {/* One badge at a time: each one polls the server. */}
+            {!props.mainRoutesProps.mobileLayout && <NetworkStatusBadge />}
             <div className="account-menu-wrap" ref={menuRef}>
               <button
                 type="button"
-                className={`user-chip account-menu-trigger ${menuActive ? 'active' : ''}`}
+                className={`side-rail-avatar ${menuActive ? 'active' : ''}`}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
+                aria-label={email}
+                title={email}
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                <ShieldUser size={16} />
-                <span>{props.profile?.email}</span>
-                <ChevronDown size={14} />
+                {(email[0] || '?').toUpperCase()}
               </button>
               {menuOpen && (
                 <div className="account-menu" role="menu">
+                  <div className="account-menu-email">{email}</div>
+                  <div className="account-menu-sep" />
                   {menuLinks.map((link) => (
                     <Link key={link.href} href={link.href} role="menuitem" className={`account-menu-item ${link.active ? 'active' : ''}`}>
-                      {link.label}
+                      {link.icon} {link.label}
                     </Link>
                   ))}
                   {adminLinks.length > 0 && (
@@ -130,18 +183,28 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
                       <div className="account-menu-label">{t('nav_group_system_management')}</div>
                       {adminLinks.map((link) => (
                         <Link key={link.href} href={link.href} role="menuitem" className={`account-menu-item ${link.active ? 'active' : ''}`}>
-                          {link.label}
+                          {link.icon} {link.label}
                         </Link>
                       ))}
                     </>
                   )}
                   <div className="account-menu-sep" />
                   <button type="button" role="menuitem" className="account-menu-item" onClick={props.onLogout}>
-                    <LogOut size={14} /> {t('txt_sign_out')}
+                    <LogOut size={15} /> {t('txt_sign_out')}
                   </button>
                 </div>
               )}
             </div>
+          </div>
+        </aside>
+        {/* Phones keep a top bar with the page title; the side rail replaces it on wider screens. */}
+        <header className="topbar">
+          <div className="brand">
+            <img src="/brand-mark.svg" alt="" className="brand-logo" />
+            <span className="mobile-page-title">{props.currentPageTitle}</span>
+          </div>
+          <div className="topbar-actions">
+            {props.mainRoutesProps.mobileLayout && <NetworkStatusBadge />}
             {props.showSidebarToggle && (
               <button
                 type="button"
@@ -163,7 +226,12 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
         </header>
         <div className="app-main">
           <main className="content">
-            <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''}`}>
+            <div key={routeAnimationKey} className={`route-stage ${isDomainRulesRoute ? 'route-stage-fixed' : ''} ${isLogRoute ? 'route-stage-log-fixed' : ''} route-stage-centered ${isRoomyRoute ? 'route-stage-roomy' : ''}`}>
+              {showPageHeader && (
+                <header className="page-header">
+                  <h1>{props.currentPageTitle}</h1>
+                </header>
+              )}
               <AppMainRoutes {...props.mainRoutesProps} />
             </div>
           </main>
@@ -191,6 +259,18 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
           </Link>
         </nav>
       </div>
+      <CommandPalette
+        open={paletteOpen}
+        ciphers={props.mainRoutesProps.decryptedCiphers}
+        folders={props.mainRoutesProps.decryptedFolders}
+        pages={[...tabs, ...menuLinks, ...adminLinks]}
+        darkMode={props.darkMode}
+        themeToggleTitle={props.themeToggleTitle}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={props.mainRoutesProps.onNavigate}
+        onLock={props.onLock}
+        onToggleTheme={props.onToggleTheme}
+      />
     </div>
   );
 }

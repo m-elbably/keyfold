@@ -1,10 +1,12 @@
-export function registerNodeWardenServiceWorker(): void {
+import { trustedScriptUrl } from './trusted-script-url';
+
+export function registerKeyfoldServiceWorker(): void {
   if (typeof window === 'undefined') return;
   if (!('serviceWorker' in navigator)) return;
   if (import.meta.env.DEV) return;
 
   const register = () => {
-    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+    void navigator.serviceWorker.register(trustedScriptUrl('/sw.js'), { scope: '/' }).catch(() => {
       // PWA support is progressive enhancement; the vault still works without it.
     });
   };

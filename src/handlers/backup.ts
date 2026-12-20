@@ -51,6 +51,7 @@ import { notifyUserBackupProgress, notifyUserBackupRestoreProgress } from '../du
 import { getMultipartRequestMaxBytes } from '../utils/direct-upload';
 import { verifyPasskeyUserVerificationToken } from '../utils/user-verification-token';
 import { unzipSync } from 'fflate';
+import { ACTING_DEVICE_HEADER } from '../utils/device';
 
 function isAdmin(user: User): boolean {
   return user.role === 'admin' && user.status === 'active';
@@ -148,14 +149,16 @@ function ensureBackupBlobName(value: string): string {
 }
 
 function contentDispositionBackup(fileName: string | null | undefined): string {
-  const fallback = 'nodewarden_backup.zip';
+  const fallback = 'keyfold_backup.zip';
   const value = String(fileName || fallback)
     .replace(/[\\/\r\n"]/g, '_')
     .trim() || fallback;
   return `attachment; filename="${value}"`;
 }
 
-const REMOTE_ATTACHMENT_INDEX_PATH = 'attachments/.nodewarden-attachment-index.v1.json';
+const REMOTE_ATTACHMENT_INDEX_PATH = 'attachments/.keyfold-attachment-index.v1.json';
+// Index name before the rename: read when the new one is missing, so incremental uploads carry on.
+const LEGACY_REMOTE_ATTACHMENT_INDEX_PATH = 'attachments/.nodewarden-attachment-index.v1.json';
 
 interface RemoteAttachmentIndexPayload {
   version: 1;
@@ -195,7 +198,8 @@ function getRemoteAttachmentSyncBatchSize(destination: BackupDestinationRecord):
 
 async function loadRemoteAttachmentIndex(session: RemoteBackupTransferSession): Promise<Map<string, number>> {
   try {
-    const file = await session.download(REMOTE_ATTACHMENT_INDEX_PATH);
+    const file = await session.download(REMOTE_ATTACHMENT_INDEX_PATH)
+      .catch(() => session.download(LEGACY_REMOTE_ATTACHMENT_INDEX_PATH));
     const payload = JSON.parse(new TextDecoder().decode(file.bytes)) as RemoteAttachmentIndexPayload;
     if (payload?.version !== 1 || !payload.blobs || typeof payload.blobs !== 'object') {
       return new Map<string, number>();
@@ -826,7 +830,7 @@ async function runImportAndAudit(
   metadata: Record<string, unknown>
 ): Promise<BackupImportExecutionResult> {
   const storage = new StorageService(env.DB);
-  const targetDeviceIdentifier = String(request.headers.get('X-NodeWarden-Acting-Device-Id') || '').trim() || null;
+  const targetDeviceIdentifier = String(request.headers.get(ACTING_DEVICE_HEADER) || '').trim() || null;
   const progress: BackupRestoreProgressReporter = async (event) => {
     await notifyUserBackupRestoreProgress(
       env,
@@ -985,7 +989,7 @@ export async function handleRunAdminConfiguredBackup(request: Request, env: Env,
       actorUserId: actorUser.id,
       auditMetadata: auditRequestMetadata(request),
       destinationId: body?.destinationId || null,
-      targetDeviceIdentifier: String(request.headers.get('X-NodeWarden-Acting-Device-Id') || '').trim() || null,
+      targetDeviceIdentifier: String(request.headers.get(ACTING_DEVICE_HEADER) || '').trim() || null,
       trigger: 'manual',
     });
     if (!outcome) {
@@ -1141,7 +1145,7 @@ export async function handleRestoreAdminRemoteBackup(request: Request, env: Env,
 
   try {
     const path = ensureRemoteRestoreCandidate(String(body.path || ''));
-    const targetDeviceIdentifier = String(request.headers.get('X-NodeWarden-Acting-Device-Id') || '').trim() || null;
+    const targetDeviceIdentifier = String(request.headers.get(ACTING_DEVICE_HEADER) || '').trim() || null;
     const imported = await restoreRemoteBackupInDurableObject(env, {
       actorUserId: actorUser.id,
       allowChecksumMismatch: !!body.allowChecksumMismatch,
@@ -1165,7 +1169,7 @@ export async function handleAdminExportBackup(request: Request, env: Env, actorU
   if (!isAdmin(actorUser)) return errorResponse('Forbidden', 403);
 
   const storage = new StorageService(env.DB);
-  const targetDeviceIdentifier = String(request.headers.get('X-NodeWarden-Acting-Device-Id') || '').trim() || null;
+  const targetDeviceIdentifier = String(request.headers.get(ACTING_DEVICE_HEADER) || '').trim() || null;
   let body: { includeAttachments?: boolean; masterPasswordHash?: string } | null = null;
   try {
     if ((request.headers.get('Content-Type') || '').includes('application/json')) {
@@ -1327,7 +1331,7 @@ export async function handleAdminImportBackup(request: Request, env: Env, actorU
     if (!checksumOk && !allowChecksumMismatch) {
       return errorResponse('Backup file checksum does not match its filename', 400);
     }
-    const imported = await runImportAndAudit(env, request, actorUser, archiveBytes, fileName || 'nodewarden_backup.zip', replaceExisting, {
+    const imported = await runImportAndAudit(env, request, actorUser, archiveBytes, fileName || 'keyfold_backup.zip', replaceExisting, {
       trigger: 'local',
       bytes: archiveBytes.byteLength,
       checksumMismatchAccepted: !checksumOk,

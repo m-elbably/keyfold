@@ -174,7 +174,7 @@ export default function TotpCodesPage(props: TotpCodesPageProps) {
     if (!element) return;
 
     const gap = 10;
-    const minCardWidth = 320;
+    const minCardWidth = 380; // room for the name next to the large code
     const maxColumns = 4;
 
     const updateColumns = () => {

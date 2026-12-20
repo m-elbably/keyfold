@@ -55,3 +55,29 @@ export function flattenFolderTree(
   }
   return rows;
 }
+
+function folderPath(folder: Folder): string {
+  return folder.decName || folder.name || folder.id;
+}
+
+// Every folder nested under `parentPath`, at any depth.
+export function folderDescendants(folders: readonly Folder[], parentPath: string): Folder[] {
+  if (!parentPath) return [];
+  const prefix = `${parentPath}/`;
+  return folders.filter((folder) => folderPath(folder).startsWith(prefix));
+}
+
+export function renamedPath(path: string, oldPrefix: string, newPrefix: string): string {
+  return path === oldPrefix ? newPrefix : `${newPrefix}${path.slice(oldPrefix.length)}`;
+}
+
+// Folders the way a picker should list them: tree order, with each label indented by its depth.
+const pickerCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+export function folderPickerOptions(folders: readonly Folder[]): Array<{ id: string; label: string }> {
+  const sorted = [...folders].sort((a, b) => pickerCollator.compare(folderPath(a), folderPath(b)) || a.id.localeCompare(b.id));
+  return flattenFolderTree(buildFolderTree(sorted), new Set()).map((row) => ({
+    id: row.folder.id,
+    label: `${'\u00A0\u00A0\u00A0'.repeat(row.depth)}${row.label}`,
+  }));
+}

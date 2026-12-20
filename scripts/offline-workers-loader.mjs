@@ -1,7 +1,7 @@
 import { registerHooks } from 'node:module';
 
 // Vite injects this build constant into modules shared with Web draft helpers.
-globalThis.__NODEWARDEN_DEMO__ = false;
+globalThis.__KEYFOLD_DEMO__ = false;
 
 // Tests exercise routes and storage without running Cloudflare Durable Objects.
 registerHooks({

@@ -179,7 +179,7 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
           </colgroup>
           <thead>
             <tr>
-              <th>{t('txt_select')}</th>
+              <th><span className="sr-only">{t('txt_select')}</span></th>
               <th>{t('txt_device')}</th>
               <th>{t('txt_type')}</th>
               <th>{t('txt_status')}</th>
@@ -232,24 +232,30 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
                     <button
                       type="button"
                       className="btn btn-secondary small"
+                      title={t('txt_untrust')}
+                      aria-label={t('txt_untrust')}
                       disabled={!device.trusted}
                       onClick={() => props.onRevokeTrust(device)}
                     >
                       <ShieldOff size={14} className="btn-icon" />
-                      {t('txt_untrust')}
+                      <span className="device-action-label">{t('txt_untrust')}</span>
                     </button>
                     <button
                       type="button"
                       className="btn btn-secondary small"
+                      title={t('txt_trust_permanently')}
+                      aria-label={t('txt_trust_permanently')}
                       disabled={!device.trusted || !device.trustedUntil || isPermanentTrust(device.trustedUntil)}
                       onClick={() => props.onTrustPermanently(device)}
                     >
                       <ShieldCheck size={14} className="btn-icon" />
-                      {t('txt_trust_permanently')}
+                      <span className="device-action-label">{t('txt_trust_permanently')}</span>
                     </button>
                     <button
                       type="button"
                       className="btn btn-secondary small"
+                      title={t('txt_device_note')}
+                      aria-label={t('txt_device_note')}
                       disabled={device.hasStoredDevice === false}
                       onClick={() => {
                         setEditingDevice(device);
@@ -257,16 +263,18 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
                       }}
                     >
                       <Pencil size={14} className="btn-icon" />
-                      {t('txt_device_note')}
+                      <span className="device-action-label">{t('txt_device_note')}</span>
                     </button>
                     <button
                       type="button"
                       className="btn btn-danger small"
+                      title={t('txt_delete')}
+                      aria-label={t('txt_delete')}
                       disabled={device.hasStoredDevice === false}
                       onClick={() => props.onRemoveDevice(device)}
                     >
                       <Trash2 size={14} className="btn-icon" />
-                      {t('txt_delete')}
+                      <span className="device-action-label">{t('txt_delete')}</span>
                     </button>
                   </div>
                 </td>

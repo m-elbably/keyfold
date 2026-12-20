@@ -31,6 +31,8 @@ import {
   handleGetCipher,
   handleCreateCipher,
   handleUpdateCipher,
+  handleListCipherVersions,
+  handleRestoreCipherVersion,
   handleDeleteCipher,
   handleDeleteCipherCompat,
   handlePermanentDeleteCipher,
@@ -346,6 +348,9 @@ export async function handleAuthenticatedRoute(
     if (subPath === '/partial' && (method === 'PUT' || method === 'POST')) return handlePartialUpdateCipher(request, env, userId, cipherId);
     if (subPath === '/share' && method === 'POST') return handleGetCipher(request, env, userId, cipherId);
     if (subPath === '/details' && method === 'GET') return handleGetCipher(request, env, userId, cipherId);
+    if (subPath === '/versions' && method === 'GET') return handleListCipherVersions(request, env, userId, cipherId);
+    const versionRestoreMatch = subPath.match(/^\/versions\/([a-f0-9-]+)\/restore$/i);
+    if (versionRestoreMatch && method === 'POST') return handleRestoreCipherVersion(request, env, userId, cipherId, versionRestoreMatch[1]);
     if (subPath === '/attachment/v2' && method === 'POST') return handleCreateAttachment(request, env, userId, cipherId);
     if (subPath === '/attachment' && method === 'POST') return handleCreateAttachment(request, env, userId, cipherId);
 

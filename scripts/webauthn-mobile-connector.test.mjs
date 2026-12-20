@@ -104,7 +104,7 @@ test('serializes the exact assertion shape emitted by Bitwarden common-webauthn'
 
 test('encodes success and error callbacks safely', () => {
   assert.equal(buildCallbackUrl('bitwarden://webauthn-callback', 'data', '{"id":"a+b"}'), 'bitwarden://webauthn-callback?data=%7B%22id%22%3A%22a%2Bb%22%7D');
-  assert.equal(buildCallbackUrl('bitwarden://webauthn-callback?source=nodewarden', 'error', 'Not allowed'), 'bitwarden://webauthn-callback?source=nodewarden&error=Not%20allowed');
+  assert.equal(buildCallbackUrl('bitwarden://webauthn-callback?source=keyfold', 'error', 'Not allowed'), 'bitwarden://webauthn-callback?source=keyfold&error=Not%20allowed');
 });
 
 test('HTML matches the fallback connector visual structure', async () => {
@@ -115,7 +115,7 @@ test('HTML matches the fallback connector visual structure', async () => {
   assert.match(html, /class="brand"/);
   assert.match(html, /class="form"/);
   assert.match(html, /class="msg"/);
-  assert.match(html, /src="\/nodewarden-logo\.svg"/);
+  assert.match(html, /src="\/brand-mark\.svg"/);
   assert.match(html, /src="\/webauthn-mobile-connector\.js"/);
   assert.match(html, /default-src 'none'/);
 });
@@ -128,7 +128,7 @@ test('runtime uses Bitwarden-compatible replacement navigation', async () => {
 });
 
 test('Service Worker keeps connector navigations out of the SPA shell', async () => {
-  const config = await readFile(new URL('../webapp/vite.config.ts', import.meta.url), 'utf8');
+  const config = await readFile(new URL('../webapp/service-worker-source.ts', import.meta.url), 'utf8');
   assert.match(config, /url\.pathname\.endsWith\('-connector\.html'\)/);
   assert.match(config, /connectorNavigation\(request\)/);
   assert.match(config, /WebAuthn connector is unavailable while offline/);

@@ -23,7 +23,7 @@ import { cipherFieldMetadata } from '../cipher-fields';
 import { t } from '../i18n';
 
 type CipherLoginData = NonNullable<Cipher['login']>;
-const NODEWARDEN_WEB_REPAIR_HEADER = 'X-NodeWarden-Web';
+const KEYFOLD_WEB_REPAIR_HEADER = 'X-Keyfold-Web';
 
 export async function getFolders(authedFetch: AuthedFetch, cacheKey: string): Promise<Folder[]> {
   const body = await loadVaultCoreSyncSnapshot(authedFetch, cacheKey);
@@ -125,6 +125,31 @@ export async function getCipherById(authedFetch: AuthedFetch, cipherId: string):
   if (!resp.ok) throw new Error(await parseErrorMessage(resp, 'Load cipher failed'));
   const body = await parseJson<Cipher>(resp);
   if (!body?.id) throw new Error('Load cipher failed');
+  return body;
+}
+
+export interface CipherVersion {
+  id: string;
+  createdAt: string;
+  cipher: Cipher;
+}
+
+// Keyfold item history: earlier encrypted copies of one item, newest first.
+export async function getCipherVersions(authedFetch: AuthedFetch, cipherId: string): Promise<CipherVersion[]> {
+  const resp = await authedFetch(`/api/ciphers/${encodeURIComponent(cipherId)}/versions`);
+  if (!resp.ok) throw new Error(await parseErrorMessage(resp, t('txt_item_history_load_failed')));
+  const body = await parseJson<{ data?: CipherVersion[] }>(resp);
+  return body?.data || [];
+}
+
+export async function restoreCipherVersion(authedFetch: AuthedFetch, cipherId: string, versionId: string): Promise<Cipher> {
+  const resp = await authedFetch(
+    `/api/ciphers/${encodeURIComponent(cipherId)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: 'POST' }
+  );
+  if (!resp.ok) throw new Error(await parseErrorMessage(resp, t('txt_restore_version_failed')));
+  const body = await parseJson<Cipher>(resp);
+  if (!body?.id) throw new Error(t('txt_restore_version_failed'));
   return body;
 }
 
@@ -1066,7 +1091,7 @@ export async function repairCipherUriChecksums(
 
     const resp = await authedFetch(`/api/ciphers/${encodeURIComponent(cipher.id)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', [NODEWARDEN_WEB_REPAIR_HEADER]: '1' },
+      headers: { 'Content-Type': 'application/json', [KEYFOLD_WEB_REPAIR_HEADER]: '1' },
       body: JSON.stringify(payload),
     });
     if (!resp.ok) throw new Error(await parseErrorMessage(resp, 'Repair URI checksum failed'));
@@ -1495,7 +1520,7 @@ export async function updateCipher(
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
-      ...(options?.webRepair ? { [NODEWARDEN_WEB_REPAIR_HEADER]: '1' } : {}),
+      ...(options?.webRepair ? { [KEYFOLD_WEB_REPAIR_HEADER]: '1' } : {}),
     },
     body: JSON.stringify(payload),
   });

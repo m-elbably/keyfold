@@ -20,7 +20,7 @@ interface SendsPageProps {
 }
 
 type SendTypeFilter = 'all' | 'text' | 'file';
-const AUTO_COPY_KEY = 'nodewarden.send.auto_copy_link.v1';
+const AUTO_COPY_KEY = 'keyfold.send.auto_copy_link.v1';
 const MOBILE_LAYOUT_QUERY = '(max-width: 1180px)';
 
 function daysFromNow(iso: string | null | undefined, fallback: number): string {
@@ -140,6 +140,15 @@ export default function SendsPage(props: SendsPageProps) {
     }
   }, [isEditing, selectedId]);
 
+  function startCreate(): void {
+    setIsCreating(true);
+    setIsEditing(true);
+    setDraft(buildDefaultDraft());
+    setShowPassword(false);
+    setMobilePanel('edit');
+    setMobileSidebarOpen(false);
+  }
+
   function closeDetailPanel(): void {
     if (isEditing) {
       setIsEditing(false);
@@ -181,8 +190,9 @@ export default function SendsPage(props: SendsPageProps) {
       setSelectedId(null);
       return;
     }
-    if (!selectedId || !filteredSends.some((x) => x.id === selectedId)) {
-      setSelectedId(filteredSends[0].id);
+    // No auto-select: the empty pane is the resting state, as in the vault.
+    if (selectedId && !filteredSends.some((x) => x.id === selectedId)) {
+      setSelectedId(null);
       setIsEditing(false);
       setIsCreating(false);
       setDraft(null);
@@ -267,15 +277,7 @@ export default function SendsPage(props: SendsPageProps) {
   }
 
   return (
-    <div className={`vault-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : 'vault-grid-drawer'}`}>
-      {!isMobileLayout && (
-        <div
-          className={`vault-drawer-mask ${mobilePanel !== 'list' ? 'open' : ''}`}
-          onClick={() => {
-            if (!isEditing) setMobilePanel('list');
-          }}
-        />
-      )}
+    <div className={`vault-grid vault-explorer-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
       {isMobileLayout && (
         <div
           className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
@@ -322,8 +324,8 @@ export default function SendsPage(props: SendsPageProps) {
             value={search}
             onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
           />
-          <button type="button" className="btn btn-secondary small list-icon-btn" disabled={busy || props.loading} onClick={() => void props.onRefresh()}>
-            <RefreshCw size={14} className="btn-icon" /> {t('txt_refresh')}
+          <button type="button" className="btn btn-secondary small icon-only" disabled={busy || props.loading} onClick={() => void props.onRefresh()} aria-label={t('txt_refresh')} title={t('txt_refresh')}>
+            <RefreshCw size={14} className="btn-icon" />
           </button>
         </div>
         <div className="toolbar actions">
@@ -370,14 +372,7 @@ export default function SendsPage(props: SendsPageProps) {
             disabled={busy}
             aria-label={t('txt_add')}
             title={t('txt_add')}
-            onClick={() => {
-              setIsCreating(true);
-              setIsEditing(true);
-              setDraft(buildDefaultDraft());
-              setShowPassword(false);
-              setMobilePanel('edit');
-              setMobileSidebarOpen(false);
-            }}
+            onClick={startCreate}
           >
             <Plus size={14} className="btn-icon" />
           </button>
@@ -443,13 +438,15 @@ export default function SendsPage(props: SendsPageProps) {
       </section>
 
       <section
-        className={`detail-col ${isMobileLayout ? 'mobile-detail-sheet' : 'vault-drawer'} ${mobilePanel !== 'list' ? 'open' : ''}`}
-        aria-hidden={mobilePanel === 'list'}
+        className={`detail-col ${isMobileLayout ? `mobile-detail-sheet ${mobilePanel !== 'list' ? 'open' : ''}` : 'detail-pane'}`}
+        aria-hidden={isMobileLayout && mobilePanel === 'list'}
       >
-        {!isMobileLayout && mobilePanel !== 'list' && (
-          <div className="vault-drawer-head">
-            <button type="button" className="btn btn-secondary small topbar-icon-btn" aria-label={t('txt_close')} title={t('txt_close')} onClick={closeDetailPanel}>
-              <X size={15} className="btn-icon" />
+        {!isMobileLayout && !isEditing && (mobilePanel === 'list' || !selectedSend) && (
+          <div className="detail-empty">
+            <div className="detail-empty-icon" aria-hidden="true"><SendIcon size={22} /></div>
+            <strong>{t('txt_select_a_send')}</strong>
+            <button type="button" className="btn btn-primary small" disabled={busy} onClick={startCreate}>
+              <Plus size={14} className="btn-icon" /> {t('txt_new_send')}
             </button>
           </div>
         )}
@@ -576,7 +573,7 @@ export default function SendsPage(props: SendsPageProps) {
           </div>
         )}
 
-        {!isEditing && selectedSend && (
+        {!isEditing && selectedSend && mobilePanel !== 'list' && (
           <div key={`send-detail-${selectedSend.id}`} className="detail-switch-stage">
             <div className="card stagger-item stagger-delay-1">
               <h3 className="detail-title">{selectedSend.decName || t('txt_no_name')}</h3>

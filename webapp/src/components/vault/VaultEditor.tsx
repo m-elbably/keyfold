@@ -1,11 +1,14 @@
 import type { RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
-import { ArrowDown, ArrowUp, CheckCheck, Download, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, CheckCheck, Download, FileCode2, ListPlus, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
+import { envFieldChanges, envFieldsText, parseDotenv, replaceEnvFields } from '@/lib/dotenv';
+import EnvEditor, { EnvChangeSummary } from '@/components/vault/EnvEditor';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
+import { folderPickerOptions } from '@/lib/folder-tree';
 import { t } from '@/lib/i18n';
 import { cardBrand } from '@/lib/import-format-shared';
 import {
@@ -75,28 +78,6 @@ function WebsiteRow(props: WebsiteRowProps) {
 
   return (
     <div className="website-row">
-      <div className="website-order-actions">
-        <button
-          type="button"
-          className="btn btn-secondary small website-order-btn"
-          title={t('txt_move_up')}
-          aria-label={t('txt_move_up')}
-          disabled={!props.canMoveUp}
-          onClick={() => props.onMove(props.index, props.index - 1)}
-        >
-          <ArrowUp size={14} className="btn-icon" />
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary small website-order-btn"
-          title={t('txt_move_down')}
-          aria-label={t('txt_move_down')}
-          disabled={!props.canMoveDown}
-          onClick={() => props.onMove(props.index, props.index + 1)}
-        >
-          <ArrowDown size={14} className="btn-icon" />
-        </button>
-      </div>
       <input
         className="input"
         value={props.uriEntry.uri}
@@ -116,16 +97,37 @@ function WebsiteRow(props: WebsiteRowProps) {
           </option>
         ))}
       </select>
+      <div className="website-order-actions">
+        <button
+          type="button"
+          className="btn btn-secondary small icon-only website-order-btn"
+          title={t('txt_move_up')}
+          aria-label={t('txt_move_up')}
+          disabled={!props.canMoveUp}
+          onClick={() => props.onMove(props.index, props.index - 1)}
+        >
+          <ArrowUp size={14} className="btn-icon" />
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary small icon-only website-order-btn"
+          title={t('txt_move_down')}
+          aria-label={t('txt_move_down')}
+          disabled={!props.canMoveDown}
+          onClick={() => props.onMove(props.index, props.index + 1)}
+        >
+          <ArrowDown size={14} className="btn-icon" />
+        </button>
+      </div>
       {props.canRemove && (
         <button
           type="button"
-          className="btn btn-secondary small website-remove-btn"
+          className="btn btn-secondary small icon-only website-remove-btn"
           title={t('txt_remove')}
           aria-label={t('txt_remove')}
           onClick={() => props.onRemove(props.index)}
         >
           <X size={14} className="btn-icon" />
-          {t('txt_remove')}
         </button>
       )}
     </div>
@@ -139,6 +141,28 @@ export default function VaultEditor(props: VaultEditorProps) {
     ? [...CARD_BRAND_OPTIONS, normalizedDraftCardBrand]
     : CARD_BRAND_OPTIONS;
   const totpQrVideoRef = useRef<HTMLVideoElement | null>(null);
+  // null = dialog closed. Import merges: pairs become hidden fields, an existing label is updated.
+  // Bulk edit replaces: the text is the whole list of text and hidden fields, one per line.
+  const [envDialog, setEnvDialog] = useState<{ mode: 'import' | 'bulk'; text: string } | null>(null);
+  const envText = envDialog?.text || '';
+  const bulkResult = envDialog?.mode === 'bulk' ? replaceEnvFields(props.draft.customFields, envText) : null;
+  const envChanges = envDialog?.mode === 'bulk' ? envFieldChanges(props.draft.customFields, envText) : null;
+  function applyEnv(): void {
+    if (bulkResult) {
+      if (bulkResult.invalid.length) return;
+      props.onUpdateDraftCustomFields(bulkResult.fields);
+      setEnvDialog(null);
+      return;
+    }
+    const fields = [...props.draft.customFields];
+    for (const { key, value } of parseDotenv(envText)) {
+      const existing = fields.findIndex((field) => field.type !== 3 && field.label === key);
+      if (existing >= 0) fields[existing] = { ...fields[existing], value };
+      else fields.push({ type: 1, label: key, value });
+    }
+    props.onUpdateDraftCustomFields(fields);
+    setEnvDialog(null);
+  }
   const totpQrFileRef = useRef<HTMLInputElement | null>(null);
   const totpQrStreamRef = useRef<MediaStream | null>(null);
   const totpQrFrameRef = useRef<number | null>(null);
@@ -378,10 +402,8 @@ export default function VaultEditor(props: VaultEditorProps) {
             <span>{t('txt_folder')}</span>
             <select className="input" value={props.draft.folderId} onInput={(e) => props.onUpdateDraft({ folderId: (e.currentTarget as HTMLSelectElement).value })}>
               <option value="">{t('txt_no_folder')}</option>
-              {props.folders.map((folder) => (
-                <option key={folder.id} value={folder.id}>
-                  {folder.decName || folder.name || folder.id}
-                </option>
+              {folderPickerOptions(props.folders).map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
               ))}
             </select>
           </label>
@@ -465,7 +487,7 @@ export default function VaultEditor(props: VaultEditorProps) {
                       </div>
                       <div className="kv-actions">
                         <button
-                          type="button"
+                          type="button" title={t('txt_remove')} aria-label={t('txt_remove')}
                           className="btn btn-secondary small"
                           disabled={props.busy}
                           onClick={() => props.onRequestDeleteLoginPasskey(index)}
@@ -681,14 +703,14 @@ export default function VaultEditor(props: VaultEditorProps) {
                   </div>
                   <div className="kv-actions">
                     <button
-                      type="button"
+                      type="button" title={formatDownloadLabel(attachmentId)} aria-label={formatDownloadLabel(attachmentId)}
                       className="btn btn-secondary small"
                       disabled={props.busy || removed || props.downloadingAttachmentKey === `${props.selectedCipher?.id || ''}:${attachmentId}`}
                       onClick={() => props.onDownloadAttachment(props.selectedCipher as Cipher, attachmentId)}
                     >
                       <Download size={14} className="btn-icon" /> {formatDownloadLabel(attachmentId)}
                     </button>
-                    <button type="button" className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>
+                    <button type="button" title={removed ? t('txt_cancel') : t('txt_remove')} aria-label={removed ? t('txt_cancel') : t('txt_remove')} className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>
                       <X size={14} className="btn-icon" />
                       {removed ? t('txt_cancel') : t('txt_remove')}
                     </button>
@@ -724,7 +746,7 @@ export default function VaultEditor(props: VaultEditorProps) {
                   </div>
                 </div>
                 <div className="kv-actions">
-                  <button type="button" className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onRemoveQueuedAttachment(index)}>
+                  <button type="button" title={t('txt_remove')} aria-label={t('txt_remove')} className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onRemoveQueuedAttachment(index)}>
                     <X size={14} className="btn-icon" />
                     {t('txt_remove')}
                   </button>
@@ -747,10 +769,41 @@ export default function VaultEditor(props: VaultEditorProps) {
         </label>
         <div className="section-head">
           <h4>{t('txt_custom_fields')}</h4>
-          <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
-            <Plus size={14} className="btn-icon" /> {t('txt_add_field')}
-          </button>
+          <div className="actions">
+            <button type="button" className="btn btn-secondary small" onClick={() => setEnvDialog({ mode: 'bulk', text: envFieldsText(props.draft.customFields) })}>
+              <ListPlus size={14} className="btn-icon" /> {t('txt_bulk_edit')}
+            </button>
+            <button type="button" className="btn btn-secondary small" onClick={() => setEnvDialog({ mode: 'import', text: '' })}>
+              <FileCode2 size={14} className="btn-icon" /> {t('txt_import_env')}
+            </button>
+            <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
+              <Plus size={14} className="btn-icon" /> {t('txt_add_field')}
+            </button>
+          </div>
         </div>
+        <ConfirmDialog
+          open={envDialog !== null}
+          title={envDialog?.mode === 'bulk' ? t('txt_bulk_edit') : t('txt_import_env')}
+          message={envDialog?.mode === 'bulk' ? t('txt_bulk_edit_fields_help') : t('txt_paste_env_content')}
+          confirmText={envDialog?.mode === 'bulk' ? t('txt_apply') : t('txt_import')}
+          cancelText={t('txt_cancel')}
+          showIcon={false}
+          className="env-dialog"
+          confirmDisabled={bulkResult ? bulkResult.invalid.length > 0 : !envText.trim()}
+          onConfirm={applyEnv}
+          onCancel={() => setEnvDialog(null)}
+        >
+          <EnvEditor
+            label={envDialog?.mode === 'bulk' ? t('txt_bulk_edit') : t('txt_import_env')}
+            placeholder={'API_KEY=...\nDATABASE_URL="postgres://..."'}
+            value={envText}
+            onChange={(text) => setEnvDialog({ mode: envDialog?.mode || 'import', text })}
+            status={envChanges && <EnvChangeSummary changes={envChanges} />}
+          />
+          {!!bulkResult?.invalid.length && (
+            <p className="env-import-error" role="alert">{t('txt_env_line_invalid', { line: bulkResult.invalid[0] })}</p>
+          )}
+        </ConfirmDialog>
         {props.draft.customFields
           .map((field, originalIndex) => ({ field, originalIndex }))
           .filter((entry) => entry.field.type !== 3)
@@ -779,9 +832,8 @@ export default function VaultEditor(props: VaultEditorProps) {
                     />
                   )}
                 </div>
-                <button type="button" className="btn btn-secondary small custom-field-remove" onClick={() => props.onUpdateDraftCustomFields(props.draft.customFields.filter((_, i) => i !== originalIndex))}>
+                <button type="button" className="btn btn-secondary small icon-only custom-field-remove" title={t('txt_remove')} aria-label={t('txt_remove')} onClick={() => props.onUpdateDraftCustomFields(props.draft.customFields.filter((_, i) => i !== originalIndex))}>
                   <X size={14} className="btn-icon" />
-                  {t('txt_remove')}
                 </button>
               </div>
             </div>
@@ -792,7 +844,7 @@ export default function VaultEditor(props: VaultEditorProps) {
         <div className="actions">
           <button type="button" className="btn btn-primary" disabled={props.busy} onClick={props.onSave}>
             <CheckCheck size={14} className="btn-icon" />
-            {t('txt_confirm')}
+            {t('txt_save')}
           </button>
           <button type="button" className="btn btn-secondary" disabled={props.busy} onClick={props.onCancel}>
             <X size={14} className="btn-icon" />
