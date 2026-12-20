@@ -24,6 +24,7 @@ import {
   Trash2,
   User,
   X,
+  Columns3,
 } from 'lucide-preact';
 import LoadingState from '@/components/LoadingState';
 import type { Cipher, Folder } from '@/lib/types';
@@ -89,6 +90,7 @@ interface VaultItemListProps {
   onBulkRestore: () => void;
   onOpenBulkDelete: () => void;
   onSelectDuplicates: () => void;
+  onCompareSelected: () => void;
   listSubtitle: (cipher: Cipher) => string;
 }
 
@@ -399,6 +401,9 @@ export default function VaultItemList(props: VaultItemListProps) {
               <button type="button" className="explorer-icon-btn" title={t('txt_move')} aria-label={t('txt_move')} disabled={props.busy} onClick={props.onOpenMoveSelected}><FolderInput size={14} /></button>
               <button type="button" className="explorer-icon-btn" title={t('txt_archive_selected')} aria-label={t('txt_archive_selected')} disabled={props.busy} onClick={props.onOpenBulkArchive}><Archive size={14} /></button>
             </>
+          )}
+          {props.selectedCount >= 2 && props.selectedCount <= 6 && (
+            <button type="button" className="explorer-icon-btn" title={t('txt_compare_items')} aria-label={t('txt_compare_items')} onClick={props.onCompareSelected}><Columns3 size={14} /></button>
           )}
           <button type="button" className="explorer-icon-btn danger" title={kind === 'trash' ? t('txt_delete_permanently') : t('txt_delete_selected')} aria-label={t('txt_delete_selected')} disabled={props.busy} onClick={props.onOpenBulkDelete}><Trash2 size={14} /></button>
           <button type="button" className="explorer-icon-btn" title={t('txt_select_all')} aria-label={t('txt_select_all')} onClick={() => props.onSetSelection(Object.fromEntries(items.map((item) => [item.id, true])))}><CheckCheck size={14} /></button>

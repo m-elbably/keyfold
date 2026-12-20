@@ -1504,7 +1504,17 @@ Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_restore_version_confirm": "Заменить текущий элемент этой версией? Текущая версия останется в истории.",
   "txt_version_restored": "Версия восстановлена",
   "txt_item_history_load_failed": "Не удалось загрузить историю элемента",
-  "txt_restore_version_failed": "Не удалось восстановить эту версию"
+  "txt_restore_version_failed": "Не удалось восстановить эту версию",
+  "txt_environments": "Окружения",
+  "txt_compare": "Сравнить",
+  "txt_compare_items": "Сравнить элементы",
+  "txt_compare_environments_of": "Сравнить окружения: {name}",
+  "txt_compare_same": "Совпадает",
+  "txt_compare_differs": "Отличается",
+  "txt_compare_missing": "Отсутствует",
+  "txt_compare_summary": "{count} из {total} полей отличаются или отсутствуют",
+  "txt_compare_all_same": "Все поля совпадают",
+  "txt_compare_only_differences": "Только различия"
 });
 
 export default ru;

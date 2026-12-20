@@ -716,7 +716,7 @@ select.input.duplicate-mode-toolbar-select {
 }
 
 /* Item history: earlier copies of an item, each compared with the current one. */
-.item-history-dialog {
+.dialog-card.item-history-dialog {
   width: min(680px, calc(100vw - 32px));
   max-height: min(720px, calc(100vh - 48px));
   display: flex;
@@ -861,6 +861,180 @@ select.input.duplicate-mode-toolbar-select {
   border-radius: var(--radius-md);
   background: var(--panel-soft);
   font-size: 13px;
+}
+
+/* Environments: the same secret in sibling folders (dev, staging, prod), and the compare view. */
+.detail-envs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel-soft);
+}
+
+.detail-envs-icon {
+  margin: 0 4px 0 2px;
+  color: var(--muted);
+}
+
+.detail-env {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detail-env:hover {
+  background: var(--hover-bg);
+}
+
+.detail-env.active {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--accent);
+  cursor: default;
+}
+
+.dialog-card.compare-dialog {
+  width: min(960px, calc(100vw - 32px));
+  max-height: min(760px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 12px;
+  font-size: 13px;
+}
+
+.compare-summary {
+  flex: 1;
+  color: var(--muted);
+}
+
+.compare-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.compare-scroll {
+  overflow: auto;
+  border-top: 1px solid var(--line-soft);
+}
+
+.compare-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 10px;
+  background: var(--panel);
+}
+
+.compare-table thead th:first-child {
+  width: 24%;
+}
+
+.compare-table tbody tr {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.compare-table tbody th {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.compare-field-label {
+  overflow-wrap: anywhere;
+}
+
+.compare-column-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.compare-column-link:hover {
+  color: var(--accent);
+}
+
+.compare-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.compare-badge.same {
+  color: var(--muted);
+  background: var(--panel-soft);
+}
+
+.compare-badge.differs {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.compare-badge.missing {
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+
+.compare-row.missing .compare-cell-missing {
+  background: color-mix(in srgb, var(--warning) 8%, transparent);
+}
+
+.compare-cell .secret-text {
+  white-space: nowrap;
+}
+
+.compare-cell {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.compare-cell .copy-icon-btn {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  opacity: 0;
+}
+
+.compare-table td:hover .copy-icon-btn,
+.compare-cell .copy-icon-btn:focus-visible,
+.compare-cell .copy-icon-btn.copied {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .compare-cell .copy-icon-btn {
+    opacity: 1;
+  }
 }
 
 .totp-inline {

@@ -1580,7 +1580,17 @@ const zhTW: Record<string, string> = {
   "txt_restore_version_confirm": "以此版本取代目前項目？目前版本會保留在歷史紀錄中。",
   "txt_version_restored": "版本已還原",
   "txt_item_history_load_failed": "無法載入項目歷史",
-  "txt_restore_version_failed": "無法還原此版本"
+  "txt_restore_version_failed": "無法還原此版本",
+  "txt_environments": "環境",
+  "txt_compare": "比較",
+  "txt_compare_items": "比較項目",
+  "txt_compare_environments_of": "比較環境：{name}",
+  "txt_compare_same": "相同",
+  "txt_compare_differs": "不同",
+  "txt_compare_missing": "缺少",
+  "txt_compare_summary": "{total} 個欄位中有 {count} 個不同或缺少",
+  "txt_compare_all_same": "所有欄位一致",
+  "txt_compare_only_differences": "僅顯示差異"
 };
 
 export default zhTW;

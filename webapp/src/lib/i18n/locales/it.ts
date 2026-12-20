@@ -1504,7 +1504,17 @@ Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_restore_version_confirm": "Sostituire l’elemento attuale con questa versione? La versione attuale resta nella cronologia.",
   "txt_version_restored": "Versione ripristinata",
   "txt_item_history_load_failed": "Impossibile caricare la cronologia dell’elemento",
-  "txt_restore_version_failed": "Impossibile ripristinare questa versione"
+  "txt_restore_version_failed": "Impossibile ripristinare questa versione",
+  "txt_environments": "Ambienti",
+  "txt_compare": "Confronta",
+  "txt_compare_items": "Confronta elementi",
+  "txt_compare_environments_of": "Confronta ambienti: {name}",
+  "txt_compare_same": "Uguale",
+  "txt_compare_differs": "Diverso",
+  "txt_compare_missing": "Mancante",
+  "txt_compare_summary": "{count} campi su {total} differiscono o mancano",
+  "txt_compare_all_same": "Tutti i campi corrispondono",
+  "txt_compare_only_differences": "Solo differenze"
 });
 
 export default it;

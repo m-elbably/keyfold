@@ -1504,7 +1504,17 @@ Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_restore_version_confirm": "Ersätta det nuvarande objektet med denna version? Den nuvarande versionen finns kvar i historiken.",
   "txt_version_restored": "Versionen har återställts",
   "txt_item_history_load_failed": "Det gick inte att läsa in objektets historik",
-  "txt_restore_version_failed": "Det gick inte att återställa denna version"
+  "txt_restore_version_failed": "Det gick inte att återställa denna version",
+  "txt_environments": "Miljöer",
+  "txt_compare": "Jämför",
+  "txt_compare_items": "Jämför objekt",
+  "txt_compare_environments_of": "Jämför miljöer: {name}",
+  "txt_compare_same": "Samma",
+  "txt_compare_differs": "Skiljer sig",
+  "txt_compare_missing": "Saknas",
+  "txt_compare_summary": "{count} av {total} fält skiljer sig eller saknas",
+  "txt_compare_all_same": "Alla fält stämmer överens",
+  "txt_compare_only_differences": "Endast skillnader"
 });
 
 export default sv;

@@ -38,6 +38,8 @@ import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } fro
 import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import { t } from '@/lib/i18n';
 import { folderDescendants, renamedPath } from '@/lib/folder-tree';
+import { environmentSiblings } from '@/lib/cipher-diff';
+import CompareDialog, { type CompareColumn } from '@/components/vault/CompareDialog';
 
 interface VaultPageProps {
   ciphers: Cipher[];
@@ -122,6 +124,7 @@ export default function VaultPage(props: VaultPageProps) {
   const [repromptOpen, setRepromptOpen] = useState(false);
   const [repromptPassword, setRepromptPassword] = useState('');
   const [repromptApprovedCipherId, setRepromptApprovedCipherId] = useState<string | null>(null);
+  const [compare, setCompare] = useState<{ title: string; columns: CompareColumn[] } | null>(null);
   const [pendingDeletePasskeyIndex, setPendingDeletePasskeyIndex] = useState<number | null>(null);
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
@@ -502,6 +505,10 @@ export default function VaultPage(props: VaultPageProps) {
   }, [filteredCiphers, filteredCipherIds, selectedCipherId, isCreating, focusRequest]);
 
   const selectedCipher = useMemo(() => cipherById.get(selectedCipherId) || null, [cipherById, selectedCipherId]);
+  const environments = useMemo(
+    () => (selectedCipher ? environmentSiblings(selectedCipher, props.ciphers, props.folders) : []),
+    [selectedCipher, props.ciphers, props.folders]
+  );
   const selectedAttachments = useMemo(
     () => (Array.isArray(selectedCipher?.attachments) ? selectedCipher.attachments : []),
     [selectedCipher]
@@ -1032,6 +1039,19 @@ const folderName = useCallback((id: string | null | undefined): string => {
   const handleSelectSortMode = useCallback((value: VaultSortMode) => setSortMode(value), []);
   const handleSyncVault = useCallback(() => { void syncVault(); }, [props.onRefresh]);
   const handleOpenBulkDelete = useCallback(() => setBulkDeleteOpen(true), []);
+  const handleCompareSelected = useCallback(() => {
+    const picked = Object.keys(selectedMap).filter((id) => selectedMap[id]).map((id) => cipherById.get(id)).filter((c): c is Cipher => !!c);
+    const nameCount = new Map<string, number>();
+    for (const c of picked) nameCount.set(c.decName || '', (nameCount.get(c.decName || '') || 0) + 1);
+    setCompare({
+      title: t('txt_compare_items'),
+      // Same-named items (environments picked by hand) are told apart by folder.
+      columns: picked.map((cipher) => ({
+        cipher,
+        label: (nameCount.get(cipher.decName || '') || 0) > 1 ? `${cipher.decName || ''} · ${folderName(cipher.folderId) || t('txt_no_folder')}` : cipher.decName || '',
+      })),
+    });
+  }, [selectedMap, cipherById, folderName]);
   const handleSelectUniqueFromDuplicates = useCallback(() => {
     const map: Record<string, boolean> = {};
     const seen = new Set<number>();
@@ -1215,6 +1235,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
           onBulkRestore={handleBulkRestore}
           onOpenBulkDelete={handleOpenBulkDelete}
           onSelectDuplicates={handleSelectUniqueFromDuplicates}
+          onCompareSelected={handleCompareSelected}
           listSubtitle={listSubtitle}
         />
 
@@ -1301,6 +1322,12 @@ const folderName = useCallback((id: string | null | undefined): string => {
                 onUnarchive={(cipher) => void handleUnarchiveSelected(cipher)}
                 onLoadVersions={props.onLoadVersions}
                 onRestoreVersion={props.onRestoreVersion}
+                environments={environments.map((env) => ({ id: env.cipher.id, label: env.label }))}
+                onOpenEnvironment={handleSelectCipher}
+                onCompareEnvironments={() => setCompare({
+                  title: t('txt_compare_environments_of', { name: selectedCipher.decName || '' }),
+                  columns: environments,
+                })}
               />
             </div>
           )}
@@ -1336,6 +1363,15 @@ const folderName = useCallback((id: string | null | undefined): string => {
         </section>
       </div>
 
+      {compare && (
+        <CompareDialog
+          title={compare.title}
+          columns={compare.columns}
+          unlockedCipherId={repromptApprovedCipherId}
+          onOpenItem={(cipherId) => { setCompare(null); handleSelectCipher(cipherId); }}
+          onClose={() => setCompare(null)}
+        />
+      )}
       <VaultDialogs
         busy={busy}
         fieldModalOpen={fieldModalOpen}

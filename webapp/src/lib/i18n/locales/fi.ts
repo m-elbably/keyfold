@@ -1504,7 +1504,17 @@ Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_restore_version_confirm": "Korvataanko nykyinen kohde tällä versiolla? Nykyinen versio jää historiaan.",
   "txt_version_restored": "Versio palautettu",
   "txt_item_history_load_failed": "Kohteen historiaa ei voitu ladata",
-  "txt_restore_version_failed": "Tätä versiota ei voitu palauttaa"
+  "txt_restore_version_failed": "Tätä versiota ei voitu palauttaa",
+  "txt_environments": "Ympäristöt",
+  "txt_compare": "Vertaa",
+  "txt_compare_items": "Vertaa kohteita",
+  "txt_compare_environments_of": "Vertaa ympäristöjä: {name}",
+  "txt_compare_same": "Sama",
+  "txt_compare_differs": "Eroaa",
+  "txt_compare_missing": "Puuttuu",
+  "txt_compare_summary": "{count}/{total} kentästä eroaa tai puuttuu",
+  "txt_compare_all_same": "Kaikki kentät täsmäävät",
+  "txt_compare_only_differences": "Vain erot"
 });
 
 export default fi;
