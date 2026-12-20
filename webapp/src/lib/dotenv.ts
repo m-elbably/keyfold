@@ -8,13 +8,16 @@ const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', '"': '"', '
 
 // Parses the common .env dialect: comments, `export`, single and double quotes
 // (double quotes support \n \r \t \" \\ and may span lines). Lines that are not
-// KEY=VALUE are skipped.
-export function parseDotenv(text: string): EnvPair[] {
+// KEY=VALUE are skipped; pass `skipped` to collect those that are not blank or comments.
+export function parseDotenv(text: string, skipped?: string[]): EnvPair[] {
   const pairs: EnvPair[] = [];
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   for (let i = 0; i < lines.length; i++) {
     const match = LINE.exec(lines[i]);
-    if (!match) continue;
+    if (!match) {
+      if (skipped && lines[i].trim() && !lines[i].trim().startsWith('#')) skipped.push(lines[i]);
+      continue;
+    }
     const key = match[1];
     let raw = match[2];
     let value: string;
@@ -44,4 +47,34 @@ export function toDotenv(pairs: readonly EnvPair[]): string {
       return `${key}="${escaped}"`;
     })
     .join('\n');
+}
+
+interface EnvField {
+  type: number;
+  label: string;
+  value: string;
+}
+
+// Text (0) and hidden (1) fields whose label works as a .env key; checkbox and linked fields,
+// and labels like "Security question", are left out of bulk editing.
+function isBulkEditable(field: EnvField): boolean {
+  return (field.type === 0 || field.type === 1) && LINE.test(`${field.label}=`);
+}
+
+export function envFieldsText(fields: readonly EnvField[]): string {
+  return toDotenv(fields.filter(isBulkEditable).map((field) => ({ key: field.label, value: field.value })));
+}
+
+// Bulk edit: the text becomes the full list of editable fields, in its order. A known label keeps
+// its field (and type); a new one becomes a hidden field; a removed line removes its field.
+// Fields outside bulk editing are kept, after them. Lines that are not KEY=VALUE are returned
+// in `invalid`, so the caller can refuse to drop them silently.
+export function replaceEnvFields<T extends EnvField>(fields: readonly T[], text: string): { fields: T[]; invalid: string[] } {
+  const invalid: string[] = [];
+  const editable = fields.filter(isBulkEditable);
+  const next = parseDotenv(text, invalid).map(({ key, value }) => {
+    const previous = editable.find((field) => field.label === key);
+    return previous ? { ...previous, value } : ({ type: 1, label: key, value } as T);
+  });
+  return { fields: [...next, ...fields.filter((field) => !isBulkEditable(field))], invalid };
 }

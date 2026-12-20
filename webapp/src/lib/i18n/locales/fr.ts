@@ -1465,6 +1465,10 @@ Object.assign(fr, { "txt_password_security_last_checked": "Dernière vérificati
 Object.assign(fr, { "txt_no_password_risks_in_filter": "Aucun risque de mot de passe dans cette catégorie" });
 Object.assign(fr, { "txt_password_security_show_all": "Tout afficher", "txt_password_security_hide_all": "Tout masquer", "txt_password_security_jump": "Ouvrir", "txt_password_security_exposed_short": "Exposé {count} fois", "txt_password_security_weak_short": "Mot de passe faible", "txt_password_security_reused_short": "Réutilisé",
   "txt_delete_folder_with_subfolders": "Supprimer le dossier « {name} » et ses {count} sous-dossiers ? Les éléments seront déplacés vers Aucun dossier.",
+  "txt_bulk_edit": "Modification groupée",
+  "txt_bulk_edit_fields_help": "Un champ par ligne au format KEY=VALUE. Appliquer remplace les champs texte et masqués : les lignes modifiées les mettent à jour, les nouvelles lignes ajoutent des champs masqués et les lignes supprimées les retirent. Les cases à cocher et les noms qui ne sont pas au format KEY restent inchangés.",
+  "txt_apply": "Appliquer",
+  "txt_env_line_invalid": "Ligne qui n’est pas au format KEY=VALUE : {line}",
   "txt_import_env": "Importer un .env",
   "txt_copy_as_env": "Copier au format .env",
   "txt_paste_env_content": "Collez le contenu d’un fichier .env. Chaque KEY=VALUE devient un champ masqué ; les champs portant le même nom sont mis à jour.",

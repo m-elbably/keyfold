@@ -1465,6 +1465,10 @@ Object.assign(ru, { "txt_password_security_last_checked": "Последняя п
 Object.assign(ru, { "txt_no_password_risks_in_filter": "В этой категории нет рисков для паролей" });
 Object.assign(ru, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
   "txt_delete_folder_with_subfolders": "Удалить папку «{name}» и её подпапки ({count})? Элементы из них будут перемещены в «Без папки».",
+  "txt_bulk_edit": "Массовое редактирование",
+  "txt_bulk_edit_fields_help": "Одно поле на строку в формате KEY=VALUE. При применении текстовые и скрытые поля заменяются: изменённые строки обновляют их, новые строки добавляют скрытые поля, удалённые строки удаляют их. Поля-флажки и имена не в формате KEY остаются без изменений.",
+  "txt_apply": "Применить",
+  "txt_env_line_invalid": "Строка не в формате KEY=VALUE: {line}",
   "txt_import_env": "Импорт .env",
   "txt_copy_as_env": "Копировать как .env",
   "txt_paste_env_content": "Вставьте содержимое файла .env. Каждая пара KEY=VALUE станет скрытым полем; поля с тем же именем будут обновлены.",

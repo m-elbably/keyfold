@@ -166,11 +166,12 @@ export default function VaultFolderTree(props: VaultFolderTreeProps) {
         ...createTypeOptions.slice(0, 2).map((option) => ({
           label: t('txt_new_type_here', { type: option.label }),
           icon: <CreateTypeIcon type={option.type} />,
+          group: 'item',
           onSelect: () => props.onStartCreate(option.type, folder.id),
         })),
-        { label: t('txt_create_subfolder'), icon: <FolderPlus size={15} />, onSelect: () => props.onOpenCreateFolder(folder) },
-        { label: t('txt_rename'), icon: <Pencil size={15} />, onSelect: () => props.onOpenRenameFolder(folder) },
-        { label: t('txt_delete_folder'), icon: <Trash2 size={15} />, danger: true, onSelect: () => props.onOpenDeleteFolder(folder) },
+        { label: t('txt_create_subfolder'), icon: <FolderPlus size={15} />, group: 'folder', onSelect: () => props.onOpenCreateFolder(folder) },
+        { label: t('txt_rename'), icon: <Pencil size={15} />, group: 'folder', onSelect: () => props.onOpenRenameFolder(folder) },
+        { label: t('txt_delete_folder'), icon: <Trash2 size={15} />, danger: true, group: 'delete', onSelect: () => props.onOpenDeleteFolder(folder) },
       ],
     });
   }

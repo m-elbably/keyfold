@@ -1,10 +1,10 @@
 import type { RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
-import { ArrowDown, ArrowUp, CheckCheck, Download, FileCode2, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, CheckCheck, Download, FileCode2, ListPlus, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
-import { parseDotenv } from '@/lib/dotenv';
+import { envFieldsText, parseDotenv, replaceEnvFields } from '@/lib/dotenv';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { folderPickerOptions } from '@/lib/folder-tree';
@@ -140,17 +140,26 @@ export default function VaultEditor(props: VaultEditorProps) {
     ? [...CARD_BRAND_OPTIONS, normalizedDraftCardBrand]
     : CARD_BRAND_OPTIONS;
   const totpQrVideoRef = useRef<HTMLVideoElement | null>(null);
-  // null = dialog closed. Imported pairs become hidden fields; an existing label is updated, not duplicated.
-  const [envImportText, setEnvImportText] = useState<string | null>(null);
-  function importEnv(): void {
+  // null = dialog closed. Import merges: pairs become hidden fields, an existing label is updated.
+  // Bulk edit replaces: the text is the whole list of text and hidden fields, one per line.
+  const [envDialog, setEnvDialog] = useState<{ mode: 'import' | 'bulk'; text: string } | null>(null);
+  const envText = envDialog?.text || '';
+  const bulkResult = envDialog?.mode === 'bulk' ? replaceEnvFields(props.draft.customFields, envText) : null;
+  function applyEnv(): void {
+    if (bulkResult) {
+      if (bulkResult.invalid.length) return;
+      props.onUpdateDraftCustomFields(bulkResult.fields);
+      setEnvDialog(null);
+      return;
+    }
     const fields = [...props.draft.customFields];
-    for (const { key, value } of parseDotenv(envImportText || '')) {
+    for (const { key, value } of parseDotenv(envText)) {
       const existing = fields.findIndex((field) => field.type !== 3 && field.label === key);
       if (existing >= 0) fields[existing] = { ...fields[existing], value };
       else fields.push({ type: 1, label: key, value });
     }
     props.onUpdateDraftCustomFields(fields);
-    setEnvImportText(null);
+    setEnvDialog(null);
   }
   const totpQrFileRef = useRef<HTMLInputElement | null>(null);
   const totpQrStreamRef = useRef<MediaStream | null>(null);
@@ -759,7 +768,10 @@ export default function VaultEditor(props: VaultEditorProps) {
         <div className="section-head">
           <h4>{t('txt_custom_fields')}</h4>
           <div className="actions">
-            <button type="button" className="btn btn-secondary small" onClick={() => setEnvImportText('')}>
+            <button type="button" className="btn btn-secondary small" onClick={() => setEnvDialog({ mode: 'bulk', text: envFieldsText(props.draft.customFields) })}>
+              <ListPlus size={14} className="btn-icon" /> {t('txt_bulk_edit')}
+            </button>
+            <button type="button" className="btn btn-secondary small" onClick={() => setEnvDialog({ mode: 'import', text: '' })}>
               <FileCode2 size={14} className="btn-icon" /> {t('txt_import_env')}
             </button>
             <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
@@ -768,24 +780,27 @@ export default function VaultEditor(props: VaultEditorProps) {
           </div>
         </div>
         <ConfirmDialog
-          open={envImportText !== null}
-          title={t('txt_import_env')}
-          message={t('txt_paste_env_content')}
-          confirmText={t('txt_import')}
+          open={envDialog !== null}
+          title={envDialog?.mode === 'bulk' ? t('txt_bulk_edit') : t('txt_import_env')}
+          message={envDialog?.mode === 'bulk' ? t('txt_bulk_edit_fields_help') : t('txt_paste_env_content')}
+          confirmText={envDialog?.mode === 'bulk' ? t('txt_apply') : t('txt_import')}
           cancelText={t('txt_cancel')}
           showIcon={false}
-          confirmDisabled={!envImportText?.trim()}
-          onConfirm={importEnv}
-          onCancel={() => setEnvImportText(null)}
+          confirmDisabled={bulkResult ? bulkResult.invalid.length > 0 : !envText.trim()}
+          onConfirm={applyEnv}
+          onCancel={() => setEnvDialog(null)}
         >
           <textarea
             className="input textarea env-import-textarea"
             spellcheck={false}
             autoComplete="off"
             placeholder={'API_KEY=...\nDATABASE_URL="postgres://..."'}
-            value={envImportText || ''}
-            onInput={(e) => setEnvImportText((e.currentTarget as HTMLTextAreaElement).value)}
+            value={envText}
+            onInput={(e) => setEnvDialog({ mode: envDialog?.mode || 'import', text: (e.currentTarget as HTMLTextAreaElement).value })}
           />
+          {!!bulkResult?.invalid.length && (
+            <p className="env-import-error" role="alert">{t('txt_env_line_invalid', { line: bulkResult.invalid[0] })}</p>
+          )}
         </ConfirmDialog>
         {props.draft.customFields
           .map((field, originalIndex) => ({ field, originalIndex }))

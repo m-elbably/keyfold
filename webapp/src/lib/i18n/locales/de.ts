@@ -1465,6 +1465,10 @@ Object.assign(de, { "txt_password_security_last_checked": "Zuletzt überprüft: 
 Object.assign(de, { "txt_no_password_risks_in_filter": "Keine Passwortrisiken in dieser Kategorie" });
 Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_password_security_hide_all": "Alle ausblenden", "txt_password_security_jump": "Öffnen", "txt_password_security_exposed_short": "{count}-mal geleakt", "txt_password_security_weak_short": "Schwaches Passwort", "txt_password_security_reused_short": "Wiederverwendet",
   "txt_delete_folder_with_subfolders": "Ordner „{name}“ und seine {count} Unterordner löschen? Enthaltene Einträge werden nach „Kein Ordner“ verschoben.",
+  "txt_bulk_edit": "Massenbearbeitung",
+  "txt_bulk_edit_fields_help": "Ein Feld pro Zeile als KEY=VALUE. Beim Übernehmen werden Text- und verborgene Felder ersetzt: geänderte Zeilen aktualisieren sie, neue Zeilen fügen verborgene Felder hinzu, entfernte Zeilen entfernen sie. Kontrollkästchen-Felder und Namen, die nicht im KEY-Format sind, bleiben unverändert.",
+  "txt_apply": "Übernehmen",
+  "txt_env_line_invalid": "Keine KEY=VALUE-Zeile: {line}",
   "txt_import_env": ".env importieren",
   "txt_copy_as_env": "Als .env kopieren",
   "txt_paste_env_content": "Fügen Sie den Inhalt einer .env-Datei ein. Jedes KEY=VALUE wird ein verborgenes Feld; gleichnamige Felder werden aktualisiert.",
