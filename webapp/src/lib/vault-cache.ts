@@ -16,7 +16,8 @@ interface VaultCoreCacheRecord {
 const DB_NAME = 'keyfold-web-cache';
 // Pre-rename cache: deleted on first open, the next sync refills the new one from the server.
 const LEGACY_DB_NAME = 'nodewarden-web-cache';
-const DB_VERSION = 1;
+// v2 drops snapshots saved with stale revision dates after bulk moves (fixed in 1.0.0 build a0ef853).
+const DB_VERSION = 2;
 const VAULT_CORE_STORE = 'vault-core';
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
@@ -56,6 +57,9 @@ function openDatabase(): Promise<IDBDatabase | null> {
       request.onupgradeneeded = (event) => {
         if (event.oldVersion === 0) indexedDB.deleteDatabase(LEGACY_DB_NAME);
         const db = request.result;
+        if (event.oldVersion > 0 && event.oldVersion < 2 && db.objectStoreNames.contains(VAULT_CORE_STORE)) {
+          db.deleteObjectStore(VAULT_CORE_STORE);
+        }
         if (!db.objectStoreNames.contains(VAULT_CORE_STORE)) {
           db.createObjectStore(VAULT_CORE_STORE, { keyPath: 'cacheKey' });
         }
