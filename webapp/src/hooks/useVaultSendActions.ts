@@ -577,7 +577,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
           patchCipherBatch([cipher.id], () => previousCipher, { patchEncrypted: false });
           if (error instanceof Error && error.message === t('txt_item_changed_elsewhere')) {
             // Fetch the current item for reopening; the editor keeps the draft.
-            await refetchCiphers().catch(() => {});
+            // Fetched by id: a whole-vault refetch is skipped while the cached stamp matches, which kept stale copies forever.
+            await getCipherById(authedFetch, cipher.id).then(decryptAndPatch).catch(() => {});
           }
           onNotify('error', error instanceof Error ? error.message : t('txt_update_item_failed'));
           throw error;
