@@ -1837,6 +1837,11 @@ textarea.input,
   max-width: 1600px;
 }
 
+/* The vault fills the stage from the left, so the folder tree sits next to the app bar. */
+.route-stage-centered > .vault-keepass-grid {
+  max-width: none;
+}
+
 .detail-pane .card {
   margin-bottom: 12px;
   padding: 14px 16px;

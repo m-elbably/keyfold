@@ -1465,6 +1465,10 @@ Object.assign(es, { "txt_password_security_last_checked": "Última comprobación
 Object.assign(es, { "txt_no_password_risks_in_filter": "No hay riesgos de contraseña en esta categoría" });
 Object.assign(es, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
   "txt_delete_folder_with_subfolders": "¿Eliminar la carpeta \"{name}\" y sus {count} subcarpetas? Los elementos se moverán a Sin carpeta.",
+  "txt_bulk_edit": "Edición masiva",
+  "txt_bulk_edit_fields_help": "Un campo por línea como KEY=VALUE. Al aplicar se reemplazan los campos de texto y ocultos: las líneas editadas los actualizan, las nuevas añaden campos ocultos y las eliminadas los quitan. Los campos de casilla y los nombres que no tienen formato KEY no cambian.",
+  "txt_apply": "Aplicar",
+  "txt_env_line_invalid": "No es una línea KEY=VALUE: {line}",
   "txt_import_env": "Importar .env",
   "txt_copy_as_env": "Copiar como .env",
   "txt_paste_env_content": "Pegue el contenido de un archivo .env. Cada KEY=VALUE se convierte en un campo oculto; los campos con el mismo nombre se actualizan.",

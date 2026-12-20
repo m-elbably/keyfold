@@ -1465,6 +1465,10 @@ Object.assign(sv, { "txt_password_security_last_checked": "Senast kontrollerad: 
 Object.assign(sv, { "txt_no_password_risks_in_filter": "Inga lösenordsrisker i denna kategori" });
 Object.assign(sv, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
   "txt_delete_folder_with_subfolders": "Ta bort mappen \"{name}\" och dess {count} undermappar? Objekten flyttas till Ingen mapp.",
+  "txt_bulk_edit": "Massredigera",
+  "txt_bulk_edit_fields_help": "Ett fält per rad som KEY=VALUE. Tillämpa ersätter text- och dolda fält: ändrade rader uppdaterar dem, nya rader lägger till dolda fält och borttagna rader tar bort dem. Kryssrutefält och namn som inte är i KEY-format lämnas orörda.",
+  "txt_apply": "Tillämpa",
+  "txt_env_line_invalid": "Inte en KEY=VALUE-rad: {line}",
   "txt_import_env": "Importera .env",
   "txt_copy_as_env": "Kopiera som .env",
   "txt_paste_env_content": "Klistra in innehållet i en .env-fil. Varje KEY=VALUE blir ett dolt fält; fält med samma namn uppdateras.",

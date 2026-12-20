@@ -13,6 +13,8 @@ export interface MenuEntry {
   icon: ComponentChildren;
   danger?: boolean;
   checked?: boolean;
+  // Entries with different groups are split by a divider, in the order given.
+  group?: string;
   onSelect: () => void;
 }
 
@@ -81,7 +83,8 @@ export function PopoverMenu(props: MenuState & { onClose: () => void }) {
   }, [props.onClose]);
   return createPortal(
     <div ref={ref} className="explorer-menu" role="menu" style={{ left: `${pos.left}px`, top: `${pos.top}px` }}>
-      {props.entries.map((entry) => (
+      {props.entries.map((entry, index) => [
+        index > 0 && entry.group !== props.entries[index - 1].group && <div key={`sep-${index}`} role="separator" className="explorer-menu-separator" />,
         <button
           key={entry.label}
           type="button"
@@ -96,8 +99,8 @@ export function PopoverMenu(props: MenuState & { onClose: () => void }) {
           <span className="explorer-menu-icon">{entry.icon}</span>
           <span className="explorer-menu-label">{entry.label}</span>
           {entry.checked && <Check size={14} className="explorer-menu-check" />}
-        </button>
-      ))}
+        </button>,
+      ])}
     </div>,
     document.body
   );

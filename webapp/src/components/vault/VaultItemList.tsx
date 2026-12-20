@@ -179,25 +179,26 @@ export default function VaultItemList(props: VaultItemListProps) {
     const isDeleted = !!cipher.deletedDate;
     const canCopySecrets = canQuickCopySecrets(cipher);
     const entries: MenuEntry[] = [];
-    if (!isDeleted) entries.push({ label: t('txt_edit'), icon: <Pencil size={15} />, onSelect: () => props.onEditCipher(cipher.id) });
+    if (!isDeleted) entries.push({ label: t('txt_edit'), icon: <Pencil size={15} />, group: 'edit', onSelect: () => props.onEditCipher(cipher.id) });
     if (cipher.login?.decUsername) {
-      entries.push({ label: t('txt_copy_username'), icon: <Clipboard size={15} />, onSelect: () => copyToClipboard(cipher.login?.decUsername || '') });
+      entries.push({ label: t('txt_copy_username'), icon: <Clipboard size={15} />, group: 'copy', onSelect: () => copyToClipboard(cipher.login?.decUsername || '') });
     }
     // Items behind master-password reprompt only reveal secrets in the unlocked detail view.
     if (canCopySecrets && cipher.login?.decPassword) {
-      entries.push({ label: t('txt_copy_password'), icon: <Clipboard size={15} />, onSelect: () => copyToClipboard(cipher.login?.decPassword || '') });
+      entries.push({ label: t('txt_copy_password'), icon: <Clipboard size={15} />, group: 'copy', onSelect: () => copyToClipboard(cipher.login?.decPassword || '') });
     }
     if (canCopySecrets && cipher.login?.decTotp) {
-      entries.push({ label: t('txt_copy_code'), icon: <Clock3 size={15} />, onSelect: () => void currentTotpCode(cipher).then(copyToClipboard) });
+      entries.push({ label: t('txt_copy_code'), icon: <Clock3 size={15} />, group: 'copy', onSelect: () => void currentTotpCode(cipher).then(copyToClipboard) });
     }
     if (!isDeleted && !cipher.archivedDate) {
-      entries.push({ label: t('txt_move'), icon: <FolderInput size={15} />, onSelect: () => { props.onSetSelection({ [cipher.id]: true }); props.onOpenMoveSelected(); } });
-      entries.push({ label: t('txt_archive'), icon: <Archive size={15} />, onSelect: () => props.onArchiveCipher(cipher) });
+      entries.push({ label: t('txt_move'), icon: <FolderInput size={15} />, group: 'organize', onSelect: () => { props.onSetSelection({ [cipher.id]: true }); props.onOpenMoveSelected(); } });
+      entries.push({ label: t('txt_archive'), icon: <Archive size={15} />, group: 'organize', onSelect: () => props.onArchiveCipher(cipher) });
     }
     entries.push({
       label: isDeleted ? t('txt_delete_permanently') : t('txt_delete'),
       icon: <Trash2 size={15} />,
       danger: true,
+      group: 'delete',
       onSelect: () => props.onDeleteCipher(cipher),
     });
     setMenu({ x, y, entries });
@@ -296,8 +297,8 @@ export default function VaultItemList(props: VaultItemListProps) {
       aria-haspopup="menu"
       onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, [
         // New items land in the folder being viewed.
-        ...createTypeOptions.map((option) => ({ label: option.label, icon: <CreateTypeIcon type={option.type} />, onSelect: () => props.onStartCreate(option.type, scopedFolderId) })),
-        { label: t('txt_create_folder'), icon: <FolderPlus size={15} />, onSelect: () => props.onOpenCreateFolder() },
+        ...createTypeOptions.map((option) => ({ label: option.label, icon: <CreateTypeIcon type={option.type} />, group: 'item', onSelect: () => props.onStartCreate(option.type, scopedFolderId) })),
+        { label: t('txt_create_folder'), icon: <FolderPlus size={15} />, group: 'folder', onSelect: () => props.onOpenCreateFolder() },
       ]))}
     >
       <Plus size={15} className="btn-icon" />

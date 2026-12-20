@@ -953,8 +953,24 @@ select.input.duplicate-mode-toolbar-select {
   border-bottom: 1px solid var(--line-soft);
 }
 
+.compare-table th,
+.compare-table td {
+  padding: 8px 10px;
+}
+
 .compare-table tbody th {
+  display: table-cell;
+}
+
+.compare-table tbody td,
+.compare-table thead th + th {
+  border-inline-start: 1px solid var(--line-soft);
+}
+
+.compare-row-head {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
@@ -1046,15 +1062,17 @@ select.input.duplicate-mode-toolbar-select {
   color: var(--muted);
 }
 
-.compare-cell .secret-text {
-  white-space: nowrap;
-}
-
 .compare-cell {
-  display: inline-flex;
+  display: flex;
   align-items: flex-start;
   gap: 2px;
-  max-width: 100%;
+  min-width: 0;
+}
+
+.compare-cell > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .compare-cell .copy-icon-btn {
@@ -1395,11 +1413,19 @@ select.input.duplicate-mode-toolbar-select {
   color: var(--primary);
 }
 
-.env-import-textarea {
-  min-height: 180px;
+.textarea.env-import-textarea {
+  min-height: 220px;
   font-family: var(--font-mono);
   font-size: 13px;
   white-space: pre;
+}
+
+.env-import-error {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--danger);
+  font-size: 13px;
+  text-align: start;
 }
 
 /* ---------- Vault explorer: tree on the left, detail pane on the right ---------- */
@@ -2002,6 +2028,12 @@ kbd,
 .explorer-menu-item:hover,
 .explorer-menu-item:focus-visible {
   background: var(--hover-bg);
+}
+
+.explorer-menu-separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line-soft);
 }
 
 .explorer-menu-item.danger {

@@ -19,6 +19,7 @@ import type {
   SessionState,
   VaultDraft,
 } from '@/lib/types';
+import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import { t } from '@/lib/i18n';
 import { dispatchBackupProgress } from '@/lib/backup-restore-progress';
 
@@ -1309,6 +1310,14 @@ function createDemoBackupRun(settings: AdminBackupSettings, destinationId: strin
   };
 }
 
+// ponytail: in memory like the rest of the demo, so history is gone on reload.
+const demoVersions = new Map<string, VaultItemVersion[]>();
+
+function recordDemoVersion(cipher: Cipher): void {
+  const list = demoVersions.get(cipher.id) || [];
+  demoVersions.set(cipher.id, [{ id: crypto.randomUUID(), createdAt: new Date().toISOString(), cipher }, ...list].slice(0, 20));
+}
+
 export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Notify, state: DemoRouteState): AppMainRoutesProps {
   const readonly = async () => {
     notify('warning', t('txt_demo_readonly_message'));
@@ -1358,11 +1367,27 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       notify('success', t('txt_item_created'));
       return created.id;
     },
-    // The demo has no server, so it has no item history.
-    onLoadVaultItemVersions: async () => [],
-    onRestoreVaultItemVersion: readonly,
+    // Item history kept in memory: each edit records the copy it replaced, as the server does.
+    onLoadVaultItemVersions: async (cipher) => demoVersions.get(cipher.id) || [],
+    onRestoreVaultItemVersion: async (cipher, versionId) => {
+      const version = demoVersions.get(cipher.id)?.find((entry) => entry.id === versionId);
+      if (!version) return;
+      // Folder, favorite, archive and trash state stay as they are now.
+      const restored: Cipher = {
+        ...version.cipher,
+        folderId: cipher.folderId,
+        favorite: cipher.favorite,
+        archivedDate: cipher.archivedDate,
+        deletedDate: cipher.deletedDate,
+        revisionDate: new Date().toISOString(),
+      };
+      recordDemoVersion(cipher);
+      state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? restored : item)));
+      notify('success', t('txt_item_updated'));
+    },
     onUpdateVaultItem: async (cipher, draft, options) => {
       const updated = cipherFromDraft(draft, cipher);
+      recordDemoVersion(cipher);
       state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? updated : item)));
       if (!options?.silent) notify('success', t('txt_item_updated'));
     },

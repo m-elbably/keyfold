@@ -112,7 +112,7 @@ export default function CompareDialog(props: CompareDialogProps) {
             <tbody>
               {shown.map((row) => (
                 <tr key={row.key} className={`compare-row ${row.status}`}>
-                  <th scope="row">
+                  <th scope="row"><div className="compare-row-head">
                     <span className="compare-field-label">{row.label}</span>
                     <span className={`compare-badge ${row.status}`}>{t(STATUS_KEYS[row.status])}</span>
                     {(() => {
@@ -124,7 +124,7 @@ export default function CompareDialog(props: CompareDialogProps) {
                         </button>
                       );
                     })()}
-                  </th>
+                  </div></th>
                   {row.values.map((value, index) => (
                     <td key={props.columns[index].cipher.id} className={value === null ? 'compare-cell-missing' : undefined}>
                       {value === undefined ? (

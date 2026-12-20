@@ -1465,6 +1465,10 @@ Object.assign(fi, { "txt_password_security_last_checked": "Tarkistettu viimeksi:
 Object.assign(fi, { "txt_no_password_risks_in_filter": "Tässä luokassa ei ole salasanojen riskejä" });
 Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
   "txt_delete_folder_with_subfolders": "Poistetaanko kansio \"{name}\" ja sen {count} alikansiota? Kohteet siirretään kohtaan Ei kansiota.",
+  "txt_bulk_edit": "Joukkomuokkaus",
+  "txt_bulk_edit_fields_help": "Yksi kenttä riviä kohden muodossa KEY=VALUE. Käyttöön otto korvaa teksti- ja piilotetut kentät: muokatut rivit päivittävät ne, uudet rivit lisäävät piilotettuja kenttiä ja poistetut rivit poistavat ne. Valintaruutukentät ja nimet, jotka eivät ole KEY-muotoisia, pysyvät ennallaan.",
+  "txt_apply": "Käytä",
+  "txt_env_line_invalid": "Ei KEY=VALUE-rivi: {line}",
   "txt_import_env": "Tuo .env",
   "txt_copy_as_env": "Kopioi .env-muodossa",
   "txt_paste_env_content": "Liitä .env-tiedoston sisältö. Jokaisesta KEY=VALUE-rivistä tulee piilotettu kenttä; samannimiset kentät päivitetään.",

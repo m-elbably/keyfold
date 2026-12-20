@@ -1465,6 +1465,10 @@ Object.assign(it, { "txt_password_security_last_checked": "Ultimo controllo: {va
 Object.assign(it, { "txt_no_password_risks_in_filter": "Nessun rischio password in questa categoria" });
 Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_security_hide_all": "Hide all", "txt_password_security_jump": "Go to item", "txt_password_security_exposed_short": "Exposed {count} times", "txt_password_security_weak_short": "Weak password", "txt_password_security_reused_short": "Reused",
   "txt_delete_folder_with_subfolders": "Eliminare la cartella \"{name}\" e le sue {count} sottocartelle? Gli elementi verranno spostati in Nessuna cartella.",
+  "txt_bulk_edit": "Modifica in blocco",
+  "txt_bulk_edit_fields_help": "Un campo per riga come KEY=VALUE. Applicando si sostituiscono i campi di testo e nascosti: le righe modificate li aggiornano, le nuove righe aggiungono campi nascosti e le righe rimosse li eliminano. I campi casella di controllo e i nomi non in formato KEY restano invariati.",
+  "txt_apply": "Applica",
+  "txt_env_line_invalid": "Non è una riga KEY=VALUE: {line}",
   "txt_import_env": "Importa .env",
   "txt_copy_as_env": "Copia come .env",
   "txt_paste_env_content": "Incolla il contenuto di un file .env. Ogni KEY=VALUE diventa un campo nascosto; i campi con lo stesso nome vengono aggiornati.",
