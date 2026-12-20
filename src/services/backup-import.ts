@@ -173,6 +173,7 @@ async function ensureImportTargetIsFresh(db: D1Database): Promise<void> {
 function buildResetImportTargetStatements(db: D1Database): D1PreparedStatement[] {
   return [
     'DELETE FROM attachments',
+    'DELETE FROM cipher_versions',
     'DELETE FROM ciphers',
     'DELETE FROM folders',
     'DELETE FROM webauthn_credentials',

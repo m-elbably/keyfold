@@ -63,3 +63,10 @@ security-audits/
 .mcp.json
 opencode.jsonc
 .cursor/
+
+# Local wrangler state (D1/R2 simulators)
+.wrangler/
+
+# Playwright output
+test-results/
+playwright-report/

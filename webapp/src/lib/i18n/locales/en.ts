@@ -1566,7 +1566,24 @@ Object.assign(en, {
   "txt_unsaved_changes_message": "This item has unsaved changes. They will be lost if you continue.",
   "txt_discard": "Discard",
   "txt_keep_editing": "Keep editing",
-  "txt_select_a_send": "Select a Send"
+  "txt_select_a_send": "Select a Send",
+  "txt_types": "Types",
+  "txt_password_health": "Password health",
+  "txt_search_everything": "Search everything",
+  "txt_palette_placeholder": "Search items, folders, pages and actions…",
+  "txt_items": "Items",
+  "txt_pages": "Pages",
+  "txt_new_type": "New {type}",
+  "txt_item_history_empty": "No earlier versions yet. Each time you save this item, the version it replaces is kept here.",
+  "txt_item_history_saved": "Saved {time}",
+  "txt_item_history_differs": "Differs from current: {fields}",
+  "txt_item_history_same": "Same as current",
+  "txt_item_history_this_version": "This version",
+  "txt_item_history_current": "Current",
+  "txt_restore_version_confirm": "Replace the current item with this version? The current version stays in history.",
+  "txt_version_restored": "Version restored",
+  "txt_item_history_load_failed": "Could not load item history",
+  "txt_restore_version_failed": "Could not restore this version"
 });
 
 export default en;

@@ -2078,6 +2078,8 @@ export default function App() {
     onDeleteFolder: vaultSendActions.deleteFolder,
     onBulkDeleteFolders: vaultSendActions.bulkDeleteFolders,
     onDownloadVaultAttachment: vaultSendActions.downloadVaultAttachment,
+    onLoadVaultItemVersions: vaultSendActions.loadVaultItemVersions,
+    onRestoreVaultItemVersion: vaultSendActions.restoreVaultItemVersion,
     downloadingAttachmentKey: vaultSendActions.downloadingAttachmentKey,
     attachmentDownloadPercent: vaultSendActions.attachmentDownloadPercent,
     uploadingAttachmentName: vaultSendActions.uploadingAttachmentName,

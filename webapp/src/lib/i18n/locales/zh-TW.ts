@@ -1563,7 +1563,24 @@ const zhTW: Record<string, string> = {
   "txt_unsaved_changes_message": "此項目有未儲存的變更。繼續操作將遺失這些變更。",
   "txt_discard": "捨棄",
   "txt_keep_editing": "繼續編輯",
-  "txt_select_a_send": "選擇一個 Send"
+  "txt_select_a_send": "選擇一個 Send",
+  "txt_types": "類型",
+  "txt_password_health": "密碼健康",
+  "txt_search_everything": "全域搜尋",
+  "txt_palette_placeholder": "搜尋項目、資料夾、頁面和操作…",
+  "txt_items": "項目",
+  "txt_pages": "頁面",
+  "txt_new_type": "新增{type}",
+  "txt_item_history_empty": "尚無較早的版本。每次儲存此項目時，被取代的版本都會保留在這裡。",
+  "txt_item_history_saved": "儲存於 {time}",
+  "txt_item_history_differs": "與目前不同：{fields}",
+  "txt_item_history_same": "與目前相同",
+  "txt_item_history_this_version": "此版本",
+  "txt_item_history_current": "目前",
+  "txt_restore_version_confirm": "以此版本取代目前項目？目前版本會保留在歷史紀錄中。",
+  "txt_version_restored": "版本已還原",
+  "txt_item_history_load_failed": "無法載入項目歷史",
+  "txt_restore_version_failed": "無法還原此版本"
 };
 
 export default zhTW;

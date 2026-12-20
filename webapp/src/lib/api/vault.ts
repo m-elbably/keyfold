@@ -128,6 +128,31 @@ export async function getCipherById(authedFetch: AuthedFetch, cipherId: string):
   return body;
 }
 
+export interface CipherVersion {
+  id: string;
+  createdAt: string;
+  cipher: Cipher;
+}
+
+// Keyfold item history: earlier encrypted copies of one item, newest first.
+export async function getCipherVersions(authedFetch: AuthedFetch, cipherId: string): Promise<CipherVersion[]> {
+  const resp = await authedFetch(`/api/ciphers/${encodeURIComponent(cipherId)}/versions`);
+  if (!resp.ok) throw new Error(await parseErrorMessage(resp, t('txt_item_history_load_failed')));
+  const body = await parseJson<{ data?: CipherVersion[] }>(resp);
+  return body?.data || [];
+}
+
+export async function restoreCipherVersion(authedFetch: AuthedFetch, cipherId: string, versionId: string): Promise<Cipher> {
+  const resp = await authedFetch(
+    `/api/ciphers/${encodeURIComponent(cipherId)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: 'POST' }
+  );
+  if (!resp.ok) throw new Error(await parseErrorMessage(resp, t('txt_restore_version_failed')));
+  const body = await parseJson<Cipher>(resp);
+  if (!body?.id) throw new Error(t('txt_restore_version_failed'));
+  return body;
+}
+
 export interface CiphersImportPayload {
   ciphers: Array<Record<string, unknown>>;
   folders: Array<{ name: string }>;

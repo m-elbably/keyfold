@@ -113,10 +113,6 @@
     @apply h-[34px] w-[43px];
   }
 
-  .brand-wordmark {
-    @apply hidden;
-  }
-
   .mobile-page-title {
     @apply inline;
   }
@@ -126,7 +122,6 @@
     @apply hidden;
   }
 
-  .topbar-actions .user-chip,
   .topbar-actions > .btn:not(.mobile-sidebar-toggle):not(.mobile-lock-btn),
   .topbar-actions > .theme-switch-wrap {
     @apply hidden;
@@ -675,11 +670,6 @@
   .detail-actions .actions .btn,
   .detail-delete-btn {
     width: 100%;
-  }
-
-  .kv-row {
-    grid-template-columns: minmax(64px, 80px) minmax(0, 1fr) auto;
-    align-items: center;
   }
 
   .kv-line {

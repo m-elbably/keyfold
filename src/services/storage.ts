@@ -62,6 +62,10 @@ import {
   saveCipher as saveStoredCipher,
   updateCipherIfUnchanged as updateStoredCipherIfUnchanged,
   deleteCipher as deleteStoredCipher,
+  saveCipherVersion as saveStoredCipherVersion,
+  listCipherVersions as listStoredCipherVersions,
+  getCipherVersion as findStoredCipherVersion,
+  type CipherVersion,
 } from './storage-cipher-repo';
 import {
   addAttachmentToCipher as attachStoredAttachmentToCipher,
@@ -167,8 +171,8 @@ const STORAGE_SCHEMA_VERSION_KEY = 'schema.version';
 // Bump this whenever src/services/storage-schema.ts or migrations/0001_init.sql
 // changes. Existing D1 installs only rerun ensureStorageSchema() when this value
 // differs from config.schema.version.
-const STORAGE_SCHEMA_VERSION = '2026-11-04-user-key-id';
-const REQUIRED_SCHEMA_TABLES = ['webauthn_credentials', 'webauthn_challenges', 'auth_requests', 'totp_login_replays'] as const;
+const STORAGE_SCHEMA_VERSION = '2026-12-20-cipher-versions';
+const REQUIRED_SCHEMA_TABLES = ['webauthn_credentials', 'webauthn_challenges', 'auth_requests', 'totp_login_replays', 'cipher_versions'] as const;
 
 // D1-backed storage.
 // Contract:
@@ -504,6 +508,18 @@ export class StorageService {
 
   async updateCipherIfUnchanged(cipher: Cipher, expectedUpdatedAt: string): Promise<boolean> {
     return updateStoredCipherIfUnchanged(this.db, this.safeBind.bind(this), cipher, expectedUpdatedAt);
+  }
+
+  async saveCipherVersion(cipher: Cipher): Promise<void> {
+    await saveStoredCipherVersion(this.db, cipher);
+  }
+
+  async listCipherVersions(cipherId: string, userId: string): Promise<CipherVersion[]> {
+    return listStoredCipherVersions(this.db, cipherId, userId);
+  }
+
+  async getCipherVersion(versionId: string, cipherId: string, userId: string): Promise<CipherVersion | null> {
+    return findStoredCipherVersion(this.db, versionId, cipherId, userId);
   }
 
   async deleteCipher(id: string, userId: string): Promise<void> {

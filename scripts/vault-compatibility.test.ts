@@ -38,6 +38,7 @@ async function fixture(ctx: TestContext) {
     CREATE TABLE folders(id TEXT PRIMARY KEY, user_id TEXT, name TEXT,
       created_at TEXT, updated_at TEXT);
     CREATE TABLE devices(user_id TEXT, push_token TEXT);
+    CREATE TABLE cipher_versions(id TEXT PRIMARY KEY, cipher_id TEXT, user_id TEXT, data TEXT, created_at TEXT);
   `);
   const db: any = {
     batch: (statements: { run(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement.run())),
@@ -436,4 +437,43 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.name, itemEnc, itemMac), 'Initial title');
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
+});
+
+test('item history keeps the replaced copies, caps them, and restores content without touching folder state', async (ctx) => {
+  const f = await fixture(ctx);
+  const path = `/api/ciphers/${id}`;
+  const nameOf = async (cipher: any) => decryptStr(cipher.name, enc, mac);
+  const versions = async (cipherId = id) => {
+    const response = await f.route(`/api/ciphers/${cipherId}/versions`, 'GET');
+    return { status: response.status, data: response.ok ? (await response.json() as any).data : [] };
+  };
+
+  assert.equal((await f.route(path, 'PUT', { type: 1, name: await encrypt('Second'), login: f.base.login })).status, 200);
+  const first = await versions();
+  assert.equal(first.data.length, 1);
+  assert.equal(await nameOf(first.data[0].cipher), 'Initial title');
+  assert.equal((await versions(otherId)).status, 404, 'another user\'s item has no visible history');
+
+  await f.storage.saveCipher({ ...(await f.storage.getCipherForUser(id, owner))!, favorite: true });
+  const restored = await f.route(`${path}/versions/${first.data[0].id}/restore`, 'POST');
+  assert.equal(restored.status, 200);
+  const current = (await f.storage.getCipherForUser(id, owner))!;
+  assert.equal(await nameOf(current), 'Initial title');
+  assert.equal(current.favorite, true, 'restore keeps the current favorite state');
+  const afterRestore = await versions();
+  assert.equal(afterRestore.data.length, 2);
+  assert.equal(await nameOf(afterRestore.data[0].cipher), 'Second', 'the replaced copy becomes the newest version');
+
+  for (let i = 0; i < 25; i += 1) {
+    assert.equal((await f.route(path, 'PUT', { type: 1, name: await encrypt(`Edit ${i}`), login: f.base.login })).status, 200);
+  }
+  const capped = await versions();
+  assert.equal(capped.data.length, 20);
+  assert.equal(await nameOf(capped.data[0].cipher), 'Edit 23');
+
+  assert.equal((await f.route(`${path}/versions/00000000-0000-4000-8000-0000000000ff/restore`, 'POST')).status, 404);
+  const oldKeyVersion = capped.data[0].id;
+  f.sqlite.prepare('UPDATE cipher_versions SET data = json_set(data, \'$.key\', ?) WHERE id = ?').run(await encrypt('old-item-key'), oldKeyVersion);
+  await f.storage.saveAttachment(f.attachment as any);
+  assert.equal((await f.route(`${path}/versions/${oldKeyVersion}/restore`, 'POST')).status, 409, 'an older item key cannot open current attachments');
 });

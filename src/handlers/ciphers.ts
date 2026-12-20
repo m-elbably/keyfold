@@ -947,6 +947,79 @@ export async function handleGetCipher(request: Request, env: Env, userId: string
   );
 }
 
+// The edit itself already succeeded, so a failed history write must not turn it into an error.
+async function saveCipherVersionSafely(storage: StorageService, cipher: Cipher): Promise<void> {
+  try {
+    await storage.saveCipherVersion(cipher);
+  } catch (error) {
+    console.error('Saving item history failed, id:', cipher.id, error);
+  }
+}
+
+// GET /api/ciphers/:id/versions (Keyfold extension; official clients never call it)
+export async function handleListCipherVersions(request: Request, env: Env, userId: string, id: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const cipher = await storage.getCipherForUser(id, userId);
+  if (!cipher) return errorResponse('Cipher not found', 404);
+  const responseOptions = cipherResponseOptionsForRequest(request);
+  const versions = await storage.listCipherVersions(id, userId);
+  return jsonResponse({
+    object: 'list',
+    data: versions.map((version) => ({
+      id: version.id,
+      createdAt: version.createdAt,
+      cipher: cipherToResponse(version.cipher, [], responseOptions),
+    })),
+    continuationToken: null,
+  });
+}
+
+// POST /api/ciphers/:id/versions/:versionId/restore
+// Copies the old encrypted content back; the client never re-encrypts. Folder, favorite,
+// archive and trash state stay as they are now, and the replaced copy becomes a version.
+export async function handleRestoreCipherVersion(
+  request: Request,
+  env: Env,
+  userId: string,
+  id: string,
+  versionId: string
+): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const current = await storage.getCipherForUser(id, userId);
+  if (!current) return errorResponse('Cipher not found', 404);
+  if (current.deletedAt) return errorResponse('Restore the item from trash first', 400);
+  const version = await storage.getCipherVersion(versionId, id, userId);
+  if (!version) return errorResponse('Version not found', 404);
+
+  const attachments = await storage.getAttachmentsByCipher(id);
+  // Attachments are encrypted with the current item key; an older key could not open them.
+  if ((version.cipher.key || null) !== (current.key || null) && attachments.length > 0) {
+    return errorResponse('This version uses an older item key and cannot be restored while the item has attachments', 409);
+  }
+
+  const restored: Cipher = {
+    ...version.cipher,
+    id: current.id,
+    userId: current.userId,
+    folderId: current.folderId,
+    favorite: current.favorite,
+    archivedAt: current.archivedAt ?? null,
+    deletedAt: current.deletedAt,
+    createdAt: current.createdAt,
+    updatedAt: new Date(Math.max(Date.now(), Date.parse(current.updatedAt) + 1)).toISOString(),
+  };
+  syncCipherComputedAliases(restored);
+  if (!(await storage.updateCipherIfUnchanged(restored, current.updatedAt))) {
+    return errorResponse('The item changed while restoring. Reload and try again.', 409);
+  }
+  await saveCipherVersionSafely(storage, current);
+  const revisionDate = await storage.updateRevisionDate(userId);
+  notifyVaultSyncForRequest(request, env, userId, revisionDate);
+  notifyCipherUpdateForRequest(request, env, restored, revisionDate);
+  await writeCipherAudit(storage, request, userId, 'cipher.version.restore', { id, versionId, type: restored.type });
+  return jsonResponse(cipherToResponse(restored, attachments, cipherResponseOptionsForRequest(request)));
+}
+
 async function verifyFolderOwnership(storage: StorageService, folderId: string | null | undefined, userId: string): Promise<boolean> {
   if (!folderId) return true;
   const folder = await storage.getFolderForUser(folderId, userId);
@@ -1139,6 +1212,8 @@ export async function handleUpdateCipher(request: Request, env: Env, userId: str
   }
   // Rejected updates must not modify attachment metadata either.
   await syncIncomingAttachmentMetadata(storage, cipher.id, cipherData);
+  // Item history keeps the copy this edit replaced. Checksum repairs are not user edits.
+  if (!preserveRevisionDate) await saveCipherVersionSafely(storage, existingCipher);
   const revisionDate = await storage.updateRevisionDate(userId);
   notifyVaultSyncForRequest(request, env, userId, revisionDate);
   notifyCipherUpdateForRequest(request, env, cipher, revisionDate);

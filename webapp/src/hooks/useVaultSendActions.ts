@@ -43,6 +43,8 @@ import {
   encryptFolderImportName,
   getAttachmentDownloadInfo,
   getCipherById,
+  getCipherVersions,
+  restoreCipherVersion,
   hasUnresolvedEncryptedFields,
   importCiphers,
   permanentDeleteCipher,
@@ -57,6 +59,12 @@ import { deriveLoginHash, getPreloginKdfConfig, verifyMasterPassword } from '@/l
 import type { AuthedFetch } from '@/lib/api/shared';
 import { downloadBytesAsFile } from '@/lib/download';
 import type { Cipher, Folder as VaultFolder, Profile, Send, SendDraft, SessionState, VaultDraft } from '@/lib/types';
+
+export interface VaultItemVersion {
+  id: string;
+  createdAt: string;
+  cipher: Cipher;
+}
 
 type Notify = (type: 'success' | 'error' | 'warning', text: string) => void;
 
@@ -480,7 +488,8 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         onNotify('success', t('txt_vault_synced'));
       },
 
-      async createVaultItem(draft: VaultDraft, attachments: File[] = []) {
+      // Resolves with the new item's id so the vault can select it.
+      async createVaultItem(draft: VaultDraft, attachments: File[] = []): Promise<string | void> {
         if (!session) return;
         try {
           requireOnlineWrite();
@@ -501,6 +510,7 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
           await decryptAndReplaceOptimistic(optimistic.id, finalCipher);
           void refreshVaultRevisionStamp();
           onNotify('success', t('txt_item_created'));
+          return finalCipher.id;
         } catch (error) {
           patchDecryptedCiphers((prev) => prev.filter((cipher) => cipher.id !== optimistic.id));
           onNotify('error', error instanceof Error ? error.message : t('txt_create_item_failed'));
@@ -573,6 +583,30 @@ export default function useVaultSendActions(options: UseVaultSendActionsOptions)
         } finally {
           setUploadingAttachmentName('');
           setAttachmentUploadPercent(null);
+        }
+      },
+
+      async loadVaultItemVersions(cipher: Cipher): Promise<VaultItemVersion[]> {
+        if (!session?.symEncKey || !session?.symMacKey) throw new Error(t('txt_item_history_load_failed'));
+        const versions = await getCipherVersions(authedFetch, cipher.id);
+        const encKey = base64ToBytes(session.symEncKey);
+        const macKey = base64ToBytes(session.symMacKey);
+        return Promise.all(versions.map(async (version) => ({
+          id: version.id,
+          createdAt: version.createdAt,
+          cipher: await decryptSingleCipher(version.cipher, encKey, macKey),
+        })));
+      },
+
+      async restoreVaultItemVersion(cipher: Cipher, versionId: string) {
+        requireOnlineWrite();
+        try {
+          await decryptAndPatch(await restoreCipherVersion(authedFetch, cipher.id, versionId));
+          void refreshVaultRevisionStamp();
+          onNotify('success', t('txt_version_restored'));
+        } catch (error) {
+          onNotify('error', error instanceof Error ? error.message : t('txt_restore_version_failed'));
+          throw error;
         }
       },
 

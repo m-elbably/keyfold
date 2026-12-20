@@ -1487,7 +1487,24 @@ Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_unsaved_changes_message": "Kohteessa on tallentamattomia muutoksia. Ne menetetään, jos jatkat.",
   "txt_discard": "Hylkää",
   "txt_keep_editing": "Jatka muokkausta",
-  "txt_select_a_send": "Valitse Send"
+  "txt_select_a_send": "Valitse Send",
+  "txt_types": "Tyypit",
+  "txt_password_health": "Salasanojen kunto",
+  "txt_search_everything": "Hae kaikkialta",
+  "txt_palette_placeholder": "Hae kohteita, kansioita, sivuja ja toimintoja…",
+  "txt_items": "Kohteet",
+  "txt_pages": "Sivut",
+  "txt_new_type": "Uusi: {type}",
+  "txt_item_history_empty": "Aiempia versioita ei vielä ole. Aina kun tallennat kohteen, korvattu versio säilytetään täällä.",
+  "txt_item_history_saved": "Tallennettu {time}",
+  "txt_item_history_differs": "Eroaa nykyisestä: {fields}",
+  "txt_item_history_same": "Sama kuin nykyinen",
+  "txt_item_history_this_version": "Tämä versio",
+  "txt_item_history_current": "Nykyinen",
+  "txt_restore_version_confirm": "Korvataanko nykyinen kohde tällä versiolla? Nykyinen versio jää historiaan.",
+  "txt_version_restored": "Versio palautettu",
+  "txt_item_history_load_failed": "Kohteen historiaa ei voitu ladata",
+  "txt_restore_version_failed": "Tätä versiota ei voitu palauttaa"
 });
 
 export default fi;

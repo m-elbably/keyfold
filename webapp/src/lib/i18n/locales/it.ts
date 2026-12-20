@@ -1487,7 +1487,24 @@ Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_unsaved_changes_message": "Questo elemento ha modifiche non salvate. Andranno perse se continui.",
   "txt_discard": "Annulla modifiche",
   "txt_keep_editing": "Continua a modificare",
-  "txt_select_a_send": "Seleziona un Send"
+  "txt_select_a_send": "Seleziona un Send",
+  "txt_types": "Tipi",
+  "txt_password_health": "Salute delle password",
+  "txt_search_everything": "Cerca ovunque",
+  "txt_palette_placeholder": "Cerca elementi, cartelle, pagine e azioni…",
+  "txt_items": "Elementi",
+  "txt_pages": "Pagine",
+  "txt_new_type": "Nuovo: {type}",
+  "txt_item_history_empty": "Ancora nessuna versione precedente. Ogni volta che salvi questo elemento, la versione sostituita viene conservata qui.",
+  "txt_item_history_saved": "Salvato il {time}",
+  "txt_item_history_differs": "Diversa dall’attuale: {fields}",
+  "txt_item_history_same": "Uguale all’attuale",
+  "txt_item_history_this_version": "Questa versione",
+  "txt_item_history_current": "Attuale",
+  "txt_restore_version_confirm": "Sostituire l’elemento attuale con questa versione? La versione attuale resta nella cronologia.",
+  "txt_version_restored": "Versione ripristinata",
+  "txt_item_history_load_failed": "Impossibile caricare la cronologia dell’elemento",
+  "txt_restore_version_failed": "Impossibile ripristinare questa versione"
 });
 
 export default it;

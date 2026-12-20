@@ -1487,7 +1487,24 @@ Object.assign(fr, { "txt_password_security_show_all": "Tout afficher", "txt_pass
   "txt_unsaved_changes_message": "Cet élément contient des modifications non enregistrées. Elles seront perdues si vous continuez.",
   "txt_discard": "Abandonner",
   "txt_keep_editing": "Continuer la modification",
-  "txt_select_a_send": "Sélectionnez un Send"
+  "txt_select_a_send": "Sélectionnez un Send",
+  "txt_types": "Types d’éléments",
+  "txt_password_health": "Santé des mots de passe",
+  "txt_search_everything": "Tout rechercher",
+  "txt_palette_placeholder": "Rechercher des éléments, dossiers, pages et actions…",
+  "txt_items": "Éléments",
+  "txt_pages": "Pages de l’application",
+  "txt_new_type": "Nouveau : {type}",
+  "txt_item_history_empty": "Aucune version antérieure pour l’instant. À chaque enregistrement, la version remplacée est conservée ici.",
+  "txt_item_history_saved": "Enregistré le {time}",
+  "txt_item_history_differs": "Diffère de l’actuelle : {fields}",
+  "txt_item_history_same": "Identique à l’actuelle",
+  "txt_item_history_this_version": "Cette version",
+  "txt_item_history_current": "Actuelle",
+  "txt_restore_version_confirm": "Remplacer l’élément actuel par cette version ? La version actuelle reste dans l’historique.",
+  "txt_version_restored": "Version restaurée",
+  "txt_item_history_load_failed": "Impossible de charger l’historique de l’élément",
+  "txt_restore_version_failed": "Impossible de restaurer cette version"
 });
 
 export default fr;

@@ -1563,7 +1563,24 @@ const ar: Record<string, string> = {
   "txt_unsaved_changes_message": "يحتوي هذا العنصر على تغييرات غير محفوظة. ستُفقد إذا تابعت.",
   "txt_discard": "تجاهل",
   "txt_keep_editing": "متابعة التحرير",
-  "txt_select_a_send": "اختر Send"
+  "txt_select_a_send": "اختر Send",
+  "txt_types": "الأنواع",
+  "txt_password_health": "سلامة كلمات المرور",
+  "txt_search_everything": "البحث في كل شيء",
+  "txt_palette_placeholder": "ابحث في العناصر والمجلدات والصفحات والإجراءات…",
+  "txt_items": "العناصر",
+  "txt_pages": "الصفحات",
+  "txt_new_type": "جديد: {type}",
+  "txt_item_history_empty": "لا توجد إصدارات سابقة بعد. في كل مرة تحفظ فيها هذا العنصر، يُحتفظ هنا بالإصدار الذي تم استبداله.",
+  "txt_item_history_saved": "حُفظ في {time}",
+  "txt_item_history_differs": "يختلف عن الحالي: {fields}",
+  "txt_item_history_same": "مطابق للحالي",
+  "txt_item_history_this_version": "هذا الإصدار",
+  "txt_item_history_current": "الحالي",
+  "txt_restore_version_confirm": "هل تريد استبدال العنصر الحالي بهذا الإصدار؟ يبقى الإصدار الحالي في السجل.",
+  "txt_version_restored": "تمت استعادة الإصدار",
+  "txt_item_history_load_failed": "تعذر تحميل سجل العنصر",
+  "txt_restore_version_failed": "تعذرت استعادة هذا الإصدار"
 };
 
 export default ar;

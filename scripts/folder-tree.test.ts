@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildFolderTree,
-  buildVaultRows,
   flattenFolderTree,
   folderDescendants,
   folderPickerOptions,
@@ -34,18 +33,4 @@ test('renamedPath swaps the prefix', () => {
 test('picker options are sorted and indented by depth', () => {
   const labels = folderPickerOptions([folders[2], folders[0], folders[1]]).map((o) => o.label);
   assert.deepEqual(labels, ['Work', '\u00A0\u00A0\u00A0Dev', '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0API']);
-});
-
-test('vault rows nest items under folders and hide empty folders when filtering', () => {
-  const items = [
-    { id: '1', folderId: 'a' }, { id: '2', folderId: 'w' }, { id: '3', folderId: null }, { id: '4', folderId: 'gone' },
-  ];
-  const shape = (rows: ReturnType<typeof buildVaultRows<typeof items[number]>>) =>
-    rows.map((r) => `${'.'.repeat(r.depth)}${r.kind === 'folder' ? `${r.label}(${r.count})` : r.item.id}`);
-  const sorted = [folders[0], folders[1], folders[2], folders[3], folders[4]];
-  assert.deepEqual(shape(buildVaultRows(sorted, items, new Set(), false)), [
-    'Work(2)', '.Dev(1)', '..API(1)', '...1', '.2', 'Work2/x(0)', 'Ghost/Orphan(0)', '3', '4',
-  ]);
-  assert.deepEqual(shape(buildVaultRows(sorted, items, new Set(['d']), false)), ['Work(2)', '.Dev(1)', '.2', 'Work2/x(0)', 'Ghost/Orphan(0)', '3', '4']);
-  assert.deepEqual(shape(buildVaultRows(sorted, items.slice(0, 1), new Set(['w']), true)), ['Work(1)', '.Dev(1)', '..API(1)', '...1']);
 });

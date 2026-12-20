@@ -1,9 +1,11 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useSearch } from 'wouter';
 import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
 import VaultDetailView from '@/components/vault/VaultDetailView';
 import VaultEditor from '@/components/vault/VaultEditor';
-import VaultExplorer from '@/components/vault/VaultExplorer';
+import VaultFolderTree, { type VaultNavCounts } from '@/components/vault/VaultFolderTree';
+import VaultItemList from '@/components/vault/VaultItemList';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   MOBILE_LAYOUT_QUERY,
@@ -12,6 +14,7 @@ import {
   bankAccountListSubtitle,
   cipherTypeKey,
   cipherTypeLabel,
+  getCreateTypeOptions,
   createEmptyDraft,
   creationTimeValue,
   draftFromCipher,
@@ -32,6 +35,7 @@ import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
 import { computeSshFingerprint, generateDefaultSshKeyMaterial } from '@/lib/ssh';
 import { ChevronLeft, LayoutList, Plus } from 'lucide-preact';
 import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
+import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import { t } from '@/lib/i18n';
 import { folderDescendants, renamedPath } from '@/lib/folder-tree';
 
@@ -42,7 +46,7 @@ interface VaultPageProps {
   error: string;
   emailForReprompt: string;
   onRefresh: () => Promise<void>;
-  onCreate: (draft: VaultDraft, attachments?: File[]) => Promise<void>;
+  onCreate: (draft: VaultDraft, attachments?: File[]) => Promise<string | void>;
   onUpdate: (cipher: Cipher, draft: VaultDraft, options?: { addFiles?: File[]; removeAttachmentIds?: string[] }) => Promise<void>;
   onDelete: (cipher: Cipher) => Promise<void>;
   onArchive: (cipher: Cipher) => Promise<void>;
@@ -61,6 +65,8 @@ interface VaultPageProps {
   onDeleteFolder: (folderId: string) => Promise<void>;
   onBulkDeleteFolders: (folderIds: string[]) => Promise<void>;
   onDownloadAttachment: (cipher: Cipher, attachmentId: string) => Promise<void>;
+  onLoadVersions: (cipher: Cipher) => Promise<VaultItemVersion[]>;
+  onRestoreVersion: (cipher: Cipher, versionId: string) => Promise<void>;
   downloadingAttachmentKey: string;
   attachmentDownloadPercent: number | null;
   uploadingAttachmentName: string;
@@ -82,6 +88,8 @@ export default function VaultPage(props: VaultPageProps) {
   const [selectedCipherId, setSelectedCipherId] = useState('');
   const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>({});
   const pendingFocusCipherIdRef = useRef<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const search = useSearch();
   const [showPassword, setShowPassword] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -117,6 +125,7 @@ export default function VaultPage(props: VaultPageProps) {
   const [pendingDeletePasskeyIndex, setPendingDeletePasskeyIndex] = useState<number | null>(null);
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   // The draft as it was when editing started, to detect unsaved changes.
@@ -125,6 +134,15 @@ export default function VaultPage(props: VaultPageProps) {
 
   const sshSeedTicketRef = useRef(0);
   const sshFingerprintTicketRef = useRef(0);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileNavOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -378,6 +396,39 @@ export default function VaultPage(props: VaultPageProps) {
     return next;
   }, [props.ciphers, cipherMetaById, sidebarFilter, searchQuery, sortMode, duplicateSignatureInfo, nameCollator]);
 
+  // Item counts for the folder tree, over the normal vault (not archive or trash).
+  const navCounts = useMemo((): VaultNavCounts => {
+    const counts: VaultNavCounts = { all: 0, favorite: 0, noFolder: 0, byFolder: new Map(), byType: new Map() };
+    const folderIds = new Set(props.folders.map((folder) => folder.id));
+    for (const cipher of props.ciphers) {
+      if (!isCipherVisibleInNormalVault(cipher)) continue;
+      counts.all++;
+      if (cipher.favorite) counts.favorite++;
+      if (cipher.folderId && folderIds.has(cipher.folderId)) counts.byFolder.set(cipher.folderId, (counts.byFolder.get(cipher.folderId) || 0) + 1);
+      else counts.noFolder++;
+      const typeKey = cipherMetaById.get(cipher.id)?.typeKey || '';
+      counts.byType.set(typeKey, (counts.byType.get(typeKey) || 0) + 1);
+    }
+    return counts;
+  }, [props.ciphers, props.folders, cipherMetaById]);
+
+  const listTitle = useMemo(() => {
+    switch (sidebarFilter.kind) {
+      case 'favorite': return t('txt_favorites');
+      case 'archive': return t('txt_archive');
+      case 'trash': return t('txt_trash');
+      case 'duplicates': return t('txt_duplicates');
+      case 'type': return getCreateTypeOptions().find((option) => cipherTypeKey(option.type) === sidebarFilter.value)?.label || t('txt_type');
+      case 'folder': {
+        if (sidebarFilter.folderId === null) return t('txt_no_folder');
+        const folder = props.folders.find((item) => item.id === sidebarFilter.folderId);
+        const path = folder?.decName || folder?.name || '';
+        return path.slice(path.lastIndexOf('/') + 1) || t('txt_folder');
+      }
+      default: return t('txt_all_items');
+    }
+  }, [sidebarFilter, props.folders]);
+
   const filteredCipherIds = useMemo(() => {
     const ids = new Set<string>();
     for (const cipher of filteredCiphers) ids.add(cipher.id);
@@ -394,12 +445,13 @@ export default function VaultPage(props: VaultPageProps) {
     if (sidebarFilter.kind === 'duplicates') setSelectedMap({});
   }, [sidebarFilter.kind, duplicateMode]);
 
+  // `?cipher=<id>` opens an item, on load or while the vault is open (e.g. from the command palette).
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const focusId = String(new URLSearchParams(window.location.search || '').get('cipher') || '').trim();
+    const focusId = String(new URLSearchParams(search).get('cipher') || '').trim();
     if (!focusId) return;
     pendingFocusCipherIdRef.current = focusId;
-  }, []);
+    setFocusRequest((value) => value + 1);
+  }, [search]);
 
   useEffect(() => {
     const focusId = pendingFocusCipherIdRef.current;
@@ -421,7 +473,7 @@ export default function VaultPage(props: VaultPageProps) {
     setIsEditing(false);
     setIsCreating(false);
     setDraft(null);
-  }, [cipherById, props.ciphers.length, props.loading]);
+  }, [cipherById, props.ciphers.length, props.loading, focusRequest]);
 
   useEffect(() => {
     if (isCreating) return;
@@ -447,7 +499,7 @@ export default function VaultPage(props: VaultPageProps) {
     }
 
     if (selectedCipherId && !filteredCipherIds.has(selectedCipherId)) setSelectedCipherId('');
-  }, [filteredCiphers, filteredCipherIds, selectedCipherId, isCreating]);
+  }, [filteredCiphers, filteredCipherIds, selectedCipherId, isCreating, focusRequest]);
 
   const selectedCipher = useMemo(() => cipherById.get(selectedCipherId) || null, [cipherById, selectedCipherId]);
   const selectedAttachments = useMemo(
@@ -707,7 +759,8 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setBusy(true);
     try {
       if (isCreating) {
-        await props.onCreate(nextDraft, attachmentQueue);
+        const createdId = await props.onCreate(nextDraft, attachmentQueue);
+        if (createdId) setSelectedCipherId(createdId);
       } else if (editedCipher) {
         const removeAttachmentIds = Object.keys(removedAttachmentIds).filter((id) => !!removedAttachmentIds[id]);
         await props.onUpdate(editedCipher, nextDraft, {
@@ -1032,6 +1085,24 @@ const folderName = useCallback((id: string | null | undefined): string => {
   const handleStartCreate = useCallback((type: number, folderId?: string | null) => {
     guardUnsaved(() => startCreate(type, folderId));
   }, [guardUnsaved, startCreate]);
+
+  // `?folder=<id>` scopes the list and `?new=<type>` starts a new item; both are consumed once.
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    const folderId = params.get('folder');
+    const newType = Number(params.get('new') || 0);
+    if (!folderId && !newType) return;
+    if (folderId) {
+      setSidebarFilter({ kind: 'folder', folderId });
+      setSearchInput('');
+      setSearchQuery('');
+    }
+    if (newType) handleStartCreate(newType, folderId);
+    params.delete('folder');
+    params.delete('new');
+    const rest = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
+  }, [search]);
   const handleMoveItems = useCallback((ids: string[], folderId: string | null) => {
     setBusy(true);
     props.onBulkMove(ids, folderId)
@@ -1081,12 +1152,36 @@ const folderName = useCallback((id: string | null | undefined): string => {
 
   return (
     <>
-      <div className={`vault-grid vault-explorer-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
-        <VaultExplorer
+      <div className={`vault-grid vault-explorer-grid vault-keepass-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
+        {isMobileLayout && mobileNavOpen && (
+          <div className="nav-drawer-mask" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
+        )}
+        <div className={`nav-col ${isMobileLayout ? `nav-drawer ${mobileNavOpen ? 'open' : ''}` : ''}`}>
+          <VaultFolderTree
+            busy={busy}
+            folders={props.folders}
+            sidebarFilter={sidebarFilter}
+            counts={navCounts}
+            onChangeFilter={(filter) => {
+              setSidebarFilter(filter);
+              setMobileNavOpen(false);
+            }}
+            onStartCreate={(type, folderId) => {
+              setMobileNavOpen(false);
+              handleStartCreate(type, folderId);
+            }}
+            onOpenCreateFolder={handleOpenCreateFolder}
+            onOpenRenameFolder={handleOpenRenameFolder}
+            onOpenDeleteFolder={setPendingDeleteFolder}
+            onMoveFolder={handleMoveFolder}
+            onMoveItems={handleMoveItems}
+          />
+        </div>
+        <VaultItemList
           busy={busy}
           loading={props.loading}
           error={props.error}
-          folders={props.folders}
+          title={listTitle}
           filteredCiphers={filteredCiphers}
           searchInput={searchInput}
           sortMode={sortMode}
@@ -1097,25 +1192,21 @@ const folderName = useCallback((id: string | null | undefined): string => {
           selectedMap={selectedMap}
           selectedCount={selectedCount}
           isMobileLayout={isMobileLayout}
-          mobileFabVisible={!isMobileLayout || mobilePanel === 'list'}
+          mobileFabVisible={!isMobileLayout || (mobilePanel === 'list' && !mobileNavOpen)}
           searchInputRef={searchInputRef}
+          onOpenNav={() => setMobileNavOpen(true)}
           onSearchInput={setSearchInput}
           onClearSearch={handleClearSearch}
           onSearchCompositionStart={handleSearchCompositionStart}
           onSearchCompositionEnd={handleSearchCompositionEnd}
           onSelectSortMode={handleSelectSortMode}
           onDuplicateModeChange={setDuplicateMode}
-          onChangeFilter={setSidebarFilter}
           onSyncVault={handleSyncVault}
           onSetSelection={setSelectedMap}
           onSelectCipher={handleSelectCipher}
           onEditCipher={handleEditCipher}
           onStartCreate={handleStartCreate}
           onOpenCreateFolder={handleOpenCreateFolder}
-          onOpenRenameFolder={handleOpenRenameFolder}
-          onOpenDeleteFolder={setPendingDeleteFolder}
-          onMoveFolder={handleMoveFolder}
-          onMoveItems={handleMoveItems}
           onArchiveCipher={setPendingArchive}
           onDeleteCipher={setPendingDelete}
           onOpenMoveSelected={handleOpenMove}
@@ -1192,6 +1283,11 @@ const folderName = useCallback((id: string | null | undefined): string => {
                 passkeyCreatedAt={firstPasskeyCreationTime(selectedCipher)}
                 hiddenFieldVisibleMap={hiddenFieldVisibleMap}
                 folderName={folderName}
+                onOpenFolder={(folderId) => {
+                  setSidebarFilter({ kind: 'folder', folderId });
+                  setSearchInput('');
+                  setSearchQuery('');
+                }}
                 onOpenReprompt={() => setRepromptOpen(true)}
                 onToggleShowPassword={() => setShowPassword((value) => !value)}
                 onToggleHiddenField={(index) => setHiddenFieldVisibleMap((prev) => ({ ...prev, [index]: !prev[index] }))}
@@ -1203,6 +1299,8 @@ const folderName = useCallback((id: string | null | undefined): string => {
                 onRestore={(cipher) => void handleRestoreSelected(cipher)}
                 onArchive={(cipher) => setPendingArchive(cipher)}
                 onUnarchive={(cipher) => void handleUnarchiveSelected(cipher)}
+                onLoadVersions={props.onLoadVersions}
+                onRestoreVersion={props.onRestoreVersion}
               />
             </div>
           )}

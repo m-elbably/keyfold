@@ -1563,7 +1563,24 @@ const ja: Record<string, string> = {
   "txt_unsaved_changes_message": "このアイテムには保存されていない変更があります。続行すると失われます。",
   "txt_discard": "破棄",
   "txt_keep_editing": "編集を続ける",
-  "txt_select_a_send": "Send を選択"
+  "txt_select_a_send": "Send を選択",
+  "txt_types": "種類",
+  "txt_password_health": "パスワードの健全性",
+  "txt_search_everything": "すべてを検索",
+  "txt_palette_placeholder": "アイテム、フォルダー、ページ、操作を検索…",
+  "txt_items": "アイテム",
+  "txt_pages": "ページ",
+  "txt_new_type": "新規{type}",
+  "txt_item_history_empty": "以前のバージョンはまだありません。このアイテムを保存するたびに、置き換えられたバージョンがここに保存されます。",
+  "txt_item_history_saved": "{time} に保存",
+  "txt_item_history_differs": "現在との違い: {fields}",
+  "txt_item_history_same": "現在と同じ",
+  "txt_item_history_this_version": "このバージョン",
+  "txt_item_history_current": "現在",
+  "txt_restore_version_confirm": "現在のアイテムをこのバージョンで置き換えますか？現在のバージョンは履歴に残ります。",
+  "txt_version_restored": "バージョンを復元しました",
+  "txt_item_history_load_failed": "アイテムの履歴を読み込めませんでした",
+  "txt_restore_version_failed": "このバージョンを復元できませんでした"
 };
 
 export default ja;

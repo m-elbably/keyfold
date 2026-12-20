@@ -1292,7 +1292,11 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       const created = cipherFromDraft(draft);
       state.setCiphers((prev) => [created, ...prev]);
       notify('success', t('txt_item_created'));
+      return created.id;
     },
+    // The demo has no server, so it has no item history.
+    onLoadVaultItemVersions: async () => [],
+    onRestoreVaultItemVersion: readonly,
     onUpdateVaultItem: async (cipher, draft) => {
       const updated = cipherFromDraft(draft, cipher);
       state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? updated : item)));

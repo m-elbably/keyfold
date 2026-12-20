@@ -1516,7 +1516,24 @@ Object.assign(zhCN, {
   "txt_unsaved_changes_message": "此项目有未保存的更改。继续操作将丢失这些更改。",
   "txt_discard": "放弃",
   "txt_keep_editing": "继续编辑",
-  "txt_select_a_send": "选择一个 Send"
+  "txt_select_a_send": "选择一个 Send",
+  "txt_types": "类型",
+  "txt_password_health": "密码健康",
+  "txt_search_everything": "全局搜索",
+  "txt_palette_placeholder": "搜索项目、文件夹、页面和操作…",
+  "txt_items": "项目",
+  "txt_pages": "页面",
+  "txt_new_type": "新建{type}",
+  "txt_item_history_empty": "暂无早期版本。每次保存此项目时，被替换的版本都会保存在这里。",
+  "txt_item_history_saved": "保存于 {time}",
+  "txt_item_history_differs": "与当前不同：{fields}",
+  "txt_item_history_same": "与当前相同",
+  "txt_item_history_this_version": "此版本",
+  "txt_item_history_current": "当前",
+  "txt_restore_version_confirm": "用此版本替换当前项目？当前版本会保留在历史中。",
+  "txt_version_restored": "版本已恢复",
+  "txt_item_history_load_failed": "无法加载项目历史",
+  "txt_restore_version_failed": "无法恢复此版本"
 });
 
 export default zhCN;
