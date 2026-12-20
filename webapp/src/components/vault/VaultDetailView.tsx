@@ -364,10 +364,12 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                   </button>
                 )}
               >
-                <div className={`strength-meter level-${strength}`} aria-label={`${t('txt_password_strength')}: ${t(STRENGTH_KEYS[strength - 1])}`}>
-                  <span /><span /><span /><span />
-                  <em>{t(STRENGTH_KEYS[strength - 1])}</em>
-                </div>
+                {strength > 0 && (
+                  <div className={`strength-meter level-${strength}`} aria-label={`${t('txt_password_strength')}: ${t(STRENGTH_KEYS[strength - 1])}`}>
+                    <span /><span /><span /><span />
+                    <em>{t(STRENGTH_KEYS[strength - 1])}</em>
+                  </div>
+                )}
                 {breachResult && (
                   <div className={`password-breach-inline ${breachResult.available ? (breachResult.count ? 'danger' : 'safe') : 'warning'}`} role="status">
                     {breachResult.available ? (breachResult.count ? <ShieldAlert size={15} /> : <ShieldCheck size={15} />) : <AlertTriangle size={15} />}

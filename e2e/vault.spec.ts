@@ -165,7 +165,11 @@ test('a Bitwarden JSON export imports into the vault', async () => {
   const exportFile = {
     encrypted: false,
     folders: [],
-    items: [{ type: 1, name: 'Imported Router', favorite: false, login: { username: 'admin', password: 'router-pass', uris: [] } }],
+    items: [
+      { type: 1, name: 'Imported Router', favorite: false, login: { username: 'admin', password: 'router-pass', uris: [] } },
+      // Username without a password: its detail view once crashed on the empty strength meter.
+      { type: 1, name: 'Imported Forum', favorite: false, login: { username: 'lurker', password: null, uris: [] } },
+    ],
   };
   await page.locator('input[type="file"]').setInputFiles({
     name: 'bitwarden_export.json',
@@ -177,6 +181,8 @@ test('a Bitwarden JSON export imports into the vault', async () => {
 
   await navigateInApp('/vault');
   await expect(page.getByRole('listbox', { name: 'All Items' }).getByText('Imported Router')).toBeVisible();
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('Imported Forum').click();
+  await expect(detail().getByText('lurker')).toBeVisible();
 });
 
 // --- Environments, compare and fill-in ---------------------------------------
@@ -343,7 +349,7 @@ test('compare is offered only for 2 to 6 selected items', async () => {
 
   // Seven items: past the limit of six columns.
   await navigateInApp('/import');
-  const items = ['Extra 1', 'Extra 2'].map((name) => ({ type: 2, name, secureNote: { type: 0 }, notes: 'n' }));
+  const items = ['Extra 1'].map((name) => ({ type: 2, name, secureNote: { type: 0 }, notes: 'n' }));
   await page.locator('input[type="file"]').setInputFiles({
     name: 'bitwarden_export.json',
     mimeType: 'application/json',
@@ -352,7 +358,7 @@ test('compare is offered only for 2 to 6 selected items', async () => {
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(page.getByText(/imported|import complete/i).first()).toBeVisible();
   await navigateInApp('/vault');
-  await expect(list.getByText('Extra 2')).toBeVisible();
+  await expect(list.getByText('Extra 1')).toBeVisible();
   await expect(list.getByRole('option')).toHaveCount(7);
   await list.getByText('GitHub').click({ modifiers: ['ControlOrMeta'] });
   await toolbar.getByRole('button', { name: 'Select All' }).click();
