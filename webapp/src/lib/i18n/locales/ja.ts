@@ -1066,6 +1066,8 @@ const ja: Record<string, string> = {
   "txt_send_unavailable": "この Send は利用できません。",
   "txt_send_updated": "Send を更新しました",
   "txt_sign_out": "ログアウト",
+  "txt_change_avatar": "アバターを変更",
+  "txt_remove_avatar": "アバターを削除",
   "txt_ssh_key": "SSH 鍵",
   "txt_ssn": "社会保障番号",
   "txt_state_province": "都道府県",

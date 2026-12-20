@@ -1013,6 +1013,8 @@ const ru: Record<string, string> = {
   "txt_send_unavailable": "Send недоступна.",
   "txt_send_updated": "Отправить обновленное",
   "txt_sign_out": "Выйти",
+  "txt_change_avatar": "Сменить аватар",
+  "txt_remove_avatar": "Удалить аватар",
   "txt_ssh_key": "SSH-ключ",
   "txt_ssn": "ССН",
   "txt_state_province": "Штат/Провинция",
