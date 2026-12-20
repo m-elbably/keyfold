@@ -185,6 +185,23 @@ test('a Bitwarden JSON export imports into the vault', async () => {
   await expect(detail().getByText('lurker')).toBeVisible();
 });
 
+test('an item moved to a folder can be edited right after', async () => {
+  // The move bumps the revision date server-side; a stale local copy once failed the next save as a conflict.
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('Imported Router').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move', exact: true }).click();
+  const moveDialog = dialog('Move Selected Items');
+  await moveDialog.locator('select').selectOption({ label: 'Work' });
+  await moveDialog.getByRole('button', { name: 'Move', exact: true }).click();
+  await expect(page.getByText('Moved selected items')).toBeVisible();
+
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('Imported Router').click();
+  await detail().getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Username', exact: true }).fill('router-admin');
+  await saveEditor();
+  await expect(page.getByText('Item updated')).toBeVisible();
+  await expect(page.getByText(/changed in another client/)).toHaveCount(0);
+});
+
 // --- Environments, compare and fill-in ---------------------------------------
 
 async function createFolder(name: string) {

@@ -1066,6 +1066,8 @@ const en: Record<string, string> = {
   "txt_send_unavailable": "Send unavailable.",
   "txt_send_updated": "Send updated",
   "txt_sign_out": "Sign Out",
+  "txt_change_avatar": "Change avatar",
+  "txt_remove_avatar": "Remove avatar",
   "txt_ssh_key": "SSH Key",
   "txt_ssn": "SSN",
   "txt_state_province": "State / Province",

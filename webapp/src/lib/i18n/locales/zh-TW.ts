@@ -1066,6 +1066,8 @@ const zhTW: Record<string, string> = {
   "txt_send_unavailable": "Send 不可用。",
   "txt_send_updated": "Send 已更新",
   "txt_sign_out": "登出",
+  "txt_change_avatar": "更換頭像",
+  "txt_remove_avatar": "移除頭像",
   "txt_ssh_key": "SSH 金鑰",
   "txt_ssn": "社保號",
   "txt_state_province": "省 / 州",

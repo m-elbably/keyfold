@@ -4,6 +4,8 @@ import {
   DatabaseBackup,
   Folder as FolderIcon,
   Globe,
+  ImageOff,
+  ImageUp,
   KeyRound,
   Lock,
   LogOut,
@@ -28,6 +30,7 @@ import NetworkStatusBadge from '@/components/NetworkStatusBadge';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import type { AppMainRoutesProps } from '@/components/AppMainRoutes';
 import { t } from '@/lib/i18n';
+import { APP_VERSION } from '@shared/app-version';
 import type { Profile } from '@/lib/types';
 import { BRAND } from '@shared/brand';
 
@@ -128,6 +131,31 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
     : [];
   const menuActive = [...menuLinks, ...adminLinks].some((link) => link.active);
   const email = props.profile?.email || '';
+  // ponytail: avatar lives in this browser only; move to the account record if it should follow the user across devices.
+  const avatarKey = `keyfold.avatar.${email}`;
+  const [avatar, setAvatar] = useState<string | null>(() => localStorage.getItem(avatarKey));
+  useEffect(() => setAvatar(localStorage.getItem(avatarKey)), [avatarKey]);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  async function pickAvatar(file: File | undefined) {
+    if (!file) return;
+    // Crop to a small square so the data URL stays well inside localStorage limits.
+    const bitmap = await createImageBitmap(file).catch(() => null);
+    if (!bitmap) return;
+    const size = 96;
+    const side = Math.min(bitmap.width, bitmap.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    canvas.getContext('2d')?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+    const url = canvas.toDataURL('image/png');
+    localStorage.setItem(avatarKey, url);
+    setAvatar(url);
+    setMenuOpen(false);
+  }
+  function removeAvatar() {
+    localStorage.removeItem(avatarKey);
+    setAvatar(null);
+    setMenuOpen(false);
+  }
   const paletteShortcut = isMac ? '⌘K' : 'Ctrl K';
 
   return (
@@ -167,7 +195,7 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
                 title={email}
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                {(email[0] || '?').toUpperCase()}
+                {avatar ? <img src={avatar} alt="" /> : (email[0] || '?').toUpperCase()}
               </button>
               {menuOpen && (
                 <div className="account-menu" role="menu">
@@ -189,12 +217,28 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
                     </>
                   )}
                   <div className="account-menu-sep" />
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(event) => void pickAvatar(event.currentTarget.files?.[0])}
+                  />
+                  <button type="button" role="menuitem" className="account-menu-item" onClick={() => avatarInputRef.current?.click()}>
+                    <ImageUp size={15} /> {t('txt_change_avatar')}
+                  </button>
+                  {avatar && (
+                    <button type="button" role="menuitem" className="account-menu-item" onClick={removeAvatar}>
+                      <ImageOff size={15} /> {t('txt_remove_avatar')}
+                    </button>
+                  )}
                   <button type="button" role="menuitem" className="account-menu-item" onClick={props.onLogout}>
                     <LogOut size={15} /> {t('txt_sign_out')}
                   </button>
                 </div>
               )}
             </div>
+            <span className="side-rail-version" title={`${BRAND.name} ${APP_VERSION}`}>v{APP_VERSION}</span>
           </div>
         </aside>
         {/* Phones keep a top bar with the page title; the side rail replaces it on wider screens. */}

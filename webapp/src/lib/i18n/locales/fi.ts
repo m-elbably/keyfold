@@ -1013,6 +1013,8 @@ const fi: Record<string, string> = {
   "txt_send_unavailable": "Lähetys ei ole saatavilla.",
   "txt_send_updated": "Lähetys päivitetty",
   "txt_sign_out": "Kirjaudu ulos",
+  "txt_change_avatar": "Vaihda profiilikuva",
+  "txt_remove_avatar": "Poista profiilikuva",
   "txt_ssh_key": "SSH-avain",
   "txt_ssn": "SSN",
   "txt_state_province": "Osavaltio / Maakunta",
