@@ -1533,7 +1533,17 @@ Object.assign(zhCN, {
   "txt_restore_version_confirm": "用此版本替换当前项目？当前版本会保留在历史中。",
   "txt_version_restored": "版本已恢复",
   "txt_item_history_load_failed": "无法加载项目历史",
-  "txt_restore_version_failed": "无法恢复此版本"
+  "txt_restore_version_failed": "无法恢复此版本",
+  "txt_environments": "环境",
+  "txt_compare": "比较",
+  "txt_compare_items": "比较项目",
+  "txt_compare_environments_of": "比较环境：{name}",
+  "txt_compare_same": "相同",
+  "txt_compare_differs": "不同",
+  "txt_compare_missing": "缺失",
+  "txt_compare_summary": "{total} 个字段中有 {count} 个不同或缺失",
+  "txt_compare_all_same": "所有字段一致",
+  "txt_compare_only_differences": "仅显示差异"
 });
 
 export default zhCN;

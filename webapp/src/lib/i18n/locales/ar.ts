@@ -1580,7 +1580,17 @@ const ar: Record<string, string> = {
   "txt_restore_version_confirm": "هل تريد استبدال العنصر الحالي بهذا الإصدار؟ يبقى الإصدار الحالي في السجل.",
   "txt_version_restored": "تمت استعادة الإصدار",
   "txt_item_history_load_failed": "تعذر تحميل سجل العنصر",
-  "txt_restore_version_failed": "تعذرت استعادة هذا الإصدار"
+  "txt_restore_version_failed": "تعذرت استعادة هذا الإصدار",
+  "txt_environments": "البيئات",
+  "txt_compare": "مقارنة",
+  "txt_compare_items": "مقارنة العناصر",
+  "txt_compare_environments_of": "مقارنة البيئات: {name}",
+  "txt_compare_same": "متطابق",
+  "txt_compare_differs": "مختلف",
+  "txt_compare_missing": "مفقود",
+  "txt_compare_summary": "{count} من {total} حقول مختلفة أو مفقودة",
+  "txt_compare_all_same": "جميع الحقول متطابقة",
+  "txt_compare_only_differences": "الاختلافات فقط"
 };
 
 export default ar;

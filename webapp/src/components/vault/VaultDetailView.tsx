@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { AlertTriangle, Archive, Check, ChevronRight, Clipboard, Download, Eye, EyeOff, ExternalLink, FileCode2, Folder, Lock, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Square, Trash2, X } from 'lucide-preact';
+import { AlertTriangle, Archive, Check, ChevronRight, Clipboard, Columns3, Layers, Download, Eye, EyeOff, ExternalLink, FileCode2, Folder, Lock, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Square, Trash2, X } from 'lucide-preact';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
 import { looksLikeCipherString } from '@/lib/app-support';
 import type { TotpCodeResult } from '@/lib/crypto';
@@ -54,6 +54,9 @@ interface VaultDetailViewProps {
   onUnarchive: (cipher: Cipher) => void | Promise<void>;
   onLoadVersions: (cipher: Cipher) => Promise<VaultItemVersion[]>;
   onRestoreVersion: (cipher: Cipher, versionId: string) => Promise<void>;
+  environments: Array<{ id: string; label: string }>;
+  onOpenEnvironment: (cipherId: string) => void;
+  onCompareEnvironments: () => void;
 }
 
 function totpProgress(live: TotpCodeResult | null): number {
@@ -302,6 +305,29 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
           </button>
         </div>
       </header>
+
+      {props.environments.length > 1 && (
+        <nav className="detail-envs" aria-label={t('txt_environments')}>
+          <Layers size={13} aria-hidden="true" className="detail-envs-icon" />
+          {props.environments.map((env) => (
+            <button
+              key={env.id}
+              type="button"
+              className={`detail-env ${env.id === cipher.id ? 'active' : ''}`}
+              aria-current={env.id === cipher.id ? 'page' : undefined}
+              onClick={() => env.id !== cipher.id && props.onOpenEnvironment(env.id)}
+            >
+              {env.label}
+            </button>
+          ))}
+          <span className="explorer-scope-spacer" />
+          {!locked && (
+            <button type="button" className="btn btn-secondary small" onClick={props.onCompareEnvironments}>
+              <Columns3 size={14} className="btn-icon" /> {t('txt_compare')}
+            </button>
+          )}
+        </nav>
+      )}
 
       {locked && (
         <section className="detail-locked">

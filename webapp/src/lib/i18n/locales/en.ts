@@ -1583,7 +1583,17 @@ Object.assign(en, {
   "txt_restore_version_confirm": "Replace the current item with this version? The current version stays in history.",
   "txt_version_restored": "Version restored",
   "txt_item_history_load_failed": "Could not load item history",
-  "txt_restore_version_failed": "Could not restore this version"
+  "txt_restore_version_failed": "Could not restore this version",
+  "txt_environments": "Environments",
+  "txt_compare": "Compare",
+  "txt_compare_items": "Compare items",
+  "txt_compare_environments_of": "Compare environments: {name}",
+  "txt_compare_same": "Same",
+  "txt_compare_differs": "Differs",
+  "txt_compare_missing": "Missing",
+  "txt_compare_summary": "{count} of {total} fields differ or are missing",
+  "txt_compare_all_same": "Every field matches",
+  "txt_compare_only_differences": "Only differences"
 });
 
 export default en;

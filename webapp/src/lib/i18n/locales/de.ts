@@ -1504,7 +1504,17 @@ Object.assign(de, { "txt_password_security_show_all": "Alle anzeigen", "txt_pass
   "txt_restore_version_confirm": "Aktuellen Eintrag durch diese Version ersetzen? Die aktuelle Version bleibt im Verlauf.",
   "txt_version_restored": "Version wiederhergestellt",
   "txt_item_history_load_failed": "Verlauf konnte nicht geladen werden",
-  "txt_restore_version_failed": "Diese Version konnte nicht wiederhergestellt werden"
+  "txt_restore_version_failed": "Diese Version konnte nicht wiederhergestellt werden",
+  "txt_environments": "Umgebungen",
+  "txt_compare": "Vergleichen",
+  "txt_compare_items": "Einträge vergleichen",
+  "txt_compare_environments_of": "Umgebungen vergleichen: {name}",
+  "txt_compare_same": "Gleich",
+  "txt_compare_differs": "Unterschiedlich",
+  "txt_compare_missing": "Fehlt",
+  "txt_compare_summary": "{count} von {total} Feldern unterscheiden sich oder fehlen",
+  "txt_compare_all_same": "Alle Felder stimmen überein",
+  "txt_compare_only_differences": "Nur Unterschiede"
 });
 
 export default de;

@@ -1580,7 +1580,17 @@ const ja: Record<string, string> = {
   "txt_restore_version_confirm": "現在のアイテムをこのバージョンで置き換えますか？現在のバージョンは履歴に残ります。",
   "txt_version_restored": "バージョンを復元しました",
   "txt_item_history_load_failed": "アイテムの履歴を読み込めませんでした",
-  "txt_restore_version_failed": "このバージョンを復元できませんでした"
+  "txt_restore_version_failed": "このバージョンを復元できませんでした",
+  "txt_environments": "環境",
+  "txt_compare": "比較",
+  "txt_compare_items": "アイテムを比較",
+  "txt_compare_environments_of": "環境を比較: {name}",
+  "txt_compare_same": "同じ",
+  "txt_compare_differs": "異なる",
+  "txt_compare_missing": "なし",
+  "txt_compare_summary": "{total} 件中 {count} 件のフィールドが異なるか欠けています",
+  "txt_compare_all_same": "すべてのフィールドが一致しています",
+  "txt_compare_only_differences": "差分のみ"
 };
 
 export default ja;
