@@ -1593,7 +1593,13 @@ Object.assign(en, {
   "txt_compare_missing": "Missing",
   "txt_compare_summary": "{count} of {total} fields differ or are missing",
   "txt_compare_all_same": "Every field matches",
-  "txt_compare_only_differences": "Only differences"
+  "txt_compare_only_differences": "Only differences",
+  "txt_compare_fill_empty": "Add empty",
+  "txt_compare_fill_from": "Use value from {env}",
+  "txt_compare_fill_all": "Add to {count} missing",
+  "txt_compare_add_to": "Add {name} to {env}",
+  "txt_compare_field_added": "{name} added to {count} items",
+  "txt_compare_empty": "Empty"
 });
 
 export default en;

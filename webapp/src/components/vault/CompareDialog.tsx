@@ -1,10 +1,10 @@
 import { createPortal } from 'preact/compat';
 import { useMemo, useState } from 'preact/hooks';
-import { Clipboard, Columns3, Eye, EyeOff, Lock, X } from 'lucide-preact';
+import { Clipboard, Columns3, Eye, EyeOff, Lock, Plus, X } from 'lucide-preact';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
-import { CopyIconButton, SecretText } from '@/components/vault/explorer-shared';
-import { cipherFieldValues, compareCipherFields, type CompareStatus } from '@/lib/cipher-diff';
-import type { Cipher } from '@/lib/types';
+import { CopyIconButton, PopoverMenu, SecretText, anchoredMenu, type MenuState } from '@/components/vault/explorer-shared';
+import { cipherFieldValues, compareCipherFields, missingFieldFillOptions, type CompareStatus } from '@/lib/cipher-diff';
+import type { Cipher, CustomFieldType } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 export interface CompareColumn {
@@ -18,6 +18,8 @@ interface CompareDialogProps {
   // The one item already unlocked with the master password; other reprompt items stay hidden.
   unlockedCipherId: string | null;
   onOpenItem: (cipherId: string) => void;
+  // Adds a custom field to each listed item; resolves once all are saved.
+  onAddField: (cipherIds: string[], field: { label: string; value: string; type: CustomFieldType }) => Promise<void>;
   onClose: () => void;
 }
 
@@ -32,6 +34,8 @@ export default function CompareDialog(props: CompareDialogProps) {
   useDialogLifecycle(true, props.onClose);
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [revealAll, setRevealAll] = useState(false);
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [filling, setFilling] = useState(false);
 
   const locked = props.columns.map(({ cipher }) => Number(cipher.reprompt || 0) === 1 && cipher.id !== props.unlockedCipherId);
   const rows = useMemo(() => {
@@ -45,6 +49,27 @@ export default function CompareDialog(props: CompareDialogProps) {
   }, [props.columns, props.unlockedCipherId]);
   const shown = onlyDifferences ? rows.filter((row) => row.status !== 'same') : rows;
   const differing = rows.filter((row) => row.status !== 'same').length;
+  const ciphers = props.columns.map((column) => column.cipher);
+
+  // Deleted items are not edited from here; restore them first.
+  const fillable = (index: number) => !ciphers[index].deletedDate;
+
+  function openFillMenu(event: MouseEvent, row: (typeof rows)[number], targets: number[]) {
+    const name = row.label;
+    const entries = missingFieldFillOptions(row, ciphers).map((option) => ({
+      label: option.from === null
+        ? t('txt_compare_fill_empty')
+        : t('txt_compare_fill_from', { env: props.columns[option.from].label }),
+      icon: <Plus size={14} />,
+      onSelect: () => {
+        setFilling(true);
+        props.onAddField(targets.map((index) => ciphers[index].id), { label: name, value: option.value, type: option.type })
+          .catch(() => { /* The action already showed the error. */ })
+          .finally(() => setFilling(false));
+      },
+    }));
+    setMenu(anchoredMenu(event, entries));
+  }
 
   return createPortal(
     <div className="dialog-mask open" onClick={(event) => event.target === event.currentTarget && props.onClose()}>
@@ -90,13 +115,34 @@ export default function CompareDialog(props: CompareDialogProps) {
                   <th scope="row">
                     <span className="compare-field-label">{row.label}</span>
                     <span className={`compare-badge ${row.status}`}>{t(STATUS_KEYS[row.status])}</span>
+                    {(() => {
+                      const targets = row.values.flatMap((value, index) => (value === null && fillable(index) ? [index] : []));
+                      if (targets.length < 2 || !missingFieldFillOptions(row, ciphers).length) return null;
+                      return (
+                        <button type="button" className="compare-fill-all" disabled={filling} onClick={(event) => openFillMenu(event as unknown as MouseEvent, row, targets)}>
+                          {t('txt_compare_fill_all', { count: targets.length })}
+                        </button>
+                      );
+                    })()}
                   </th>
                   {row.values.map((value, index) => (
                     <td key={props.columns[index].cipher.id} className={value === null ? 'compare-cell-missing' : undefined}>
                       {value === undefined ? (
                         <span className="item-history-empty-value" title={t('txt_master_password_reprompt_2')}><Lock size={12} /></span>
                       ) : value === null ? (
-                        <span className="item-history-empty-value">—</span>
+                        fillable(index) && missingFieldFillOptions(row, ciphers).length ? (
+                          <button
+                            type="button"
+                            className="compare-fill"
+                            disabled={filling}
+                            aria-label={t('txt_compare_add_to', { name: row.label, env: props.columns[index].label })}
+                            onClick={(event) => openFillMenu(event as unknown as MouseEvent, row, [index])}
+                          >
+                            <Plus size={12} /> {t('txt_add')}
+                          </button>
+                        ) : <span className="item-history-empty-value">—</span>
+                      ) : value === '' ? (
+                        <span className="item-history-empty-value compare-empty">{t('txt_compare_empty')}</span>
                       ) : (
                         <span className="compare-cell">
                           {row.secret && !revealAll
@@ -119,6 +165,7 @@ export default function CompareDialog(props: CompareDialogProps) {
           )}
         </div>
       </section>
+      {menu && <PopoverMenu {...menu} onClose={() => setMenu(null)} />}
     </div>,
     document.body
   );

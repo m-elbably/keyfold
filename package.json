@@ -35,6 +35,7 @@
     "deploy:demo": "npm run build:demo && wrangler pages deploy dist --project-name nw-demo",
     "test:jwt": "tsx --test scripts/jwt-token-types.test.ts",
     "test:cipher-diff": "tsx --test scripts/cipher-diff.test.ts",
+    "test:service-worker": "tsx --test scripts/service-worker.test.ts",
     "test:e2e": "playwright test"
   },
   "keywords": [

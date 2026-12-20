@@ -1514,7 +1514,13 @@ Object.assign(it, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_compare_missing": "Mancante",
   "txt_compare_summary": "{count} campi su {total} differiscono o mancano",
   "txt_compare_all_same": "Tutti i campi corrispondono",
-  "txt_compare_only_differences": "Solo differenze"
+  "txt_compare_only_differences": "Solo differenze",
+  "txt_compare_fill_empty": "Aggiungi vuoto",
+  "txt_compare_fill_from": "Usa il valore di {env}",
+  "txt_compare_fill_all": "Aggiungi ai {count} mancanti",
+  "txt_compare_add_to": "Aggiungi {name} a {env}",
+  "txt_compare_field_added": "{name} aggiunto a {count} elementi",
+  "txt_compare_empty": "Vuoto"
 });
 
 export default it;

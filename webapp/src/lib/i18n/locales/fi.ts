@@ -1514,7 +1514,13 @@ Object.assign(fi, { "txt_password_security_show_all": "Show all", "txt_password_
   "txt_compare_missing": "Puuttuu",
   "txt_compare_summary": "{count}/{total} kentästä eroaa tai puuttuu",
   "txt_compare_all_same": "Kaikki kentät täsmäävät",
-  "txt_compare_only_differences": "Vain erot"
+  "txt_compare_only_differences": "Vain erot",
+  "txt_compare_fill_empty": "Lisää tyhjänä",
+  "txt_compare_fill_from": "Käytä arvoa kohteesta {env}",
+  "txt_compare_fill_all": "Lisää {count} puuttuvaan",
+  "txt_compare_add_to": "Lisää {name} kohteeseen {env}",
+  "txt_compare_field_added": "{name} lisätty {count} kohteeseen",
+  "txt_compare_empty": "Tyhjä"
 });
 
 export default fi;

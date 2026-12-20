@@ -1361,10 +1361,10 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
     // The demo has no server, so it has no item history.
     onLoadVaultItemVersions: async () => [],
     onRestoreVaultItemVersion: readonly,
-    onUpdateVaultItem: async (cipher, draft) => {
+    onUpdateVaultItem: async (cipher, draft, options) => {
       const updated = cipherFromDraft(draft, cipher);
       state.setCiphers((prev) => prev.map((item) => (item.id === cipher.id ? updated : item)));
-      notify('success', t('txt_item_updated'));
+      if (!options?.silent) notify('success', t('txt_item_updated'));
     },
     onDeleteVaultItem: async (cipher) => {
       if (cipher.deletedDate || (cipher as { deletedAt?: string | null }).deletedAt) {

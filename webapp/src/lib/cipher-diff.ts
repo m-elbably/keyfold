@@ -1,4 +1,4 @@
-import type { Cipher } from './types';
+import type { Cipher, CustomFieldType, VaultDraft } from './types';
 
 // One readable field of a decrypted item, as item history compares it.
 export interface CipherFieldValue {
@@ -82,10 +82,19 @@ export interface CompareRow {
   status: CompareStatus;
 }
 
+// A named custom field exists even when empty (a placeholder to fill in later); built-in
+// fields exist only with a value, since every item of a type has them all.
+function presentForCompare(field: CipherFieldValue): boolean {
+  if (field.key === 'name') return false;
+  if (field.value) return true;
+  // Unnamed fields are labelled "#n"; an empty one has nothing to compare.
+  return field.key.startsWith('field:') && !/^#\d+$/.test(field.label);
+}
+
 // Several items side by side, one row per field any of them has. The item name is
 // left out: environments of one secret share it, and the column header shows it.
 export function compareCipherFields(columns: CipherFieldValue[][]): CompareRow[] {
-  const maps = columns.map((fields) => new Map(fields.filter((f) => f.key !== 'name' && f.value).map((f) => [f.key, f])));
+  const maps = columns.map((fields) => new Map(fields.filter(presentForCompare).map((f) => [f.key, f])));
   const order: CipherFieldValue[] = [];
   const seen = new Set<string>();
   for (const map of maps) {
@@ -144,4 +153,47 @@ export function environmentSiblings<T extends Cipher>(
     .sort((a, b) => envRank(a.path) - envRank(b.path) || a.path.localeCompare(b.path, undefined, { numeric: true }) || a.item.id.localeCompare(b.item.id));
   if (matches.length < 2) return [];
   return matches.map(({ item, path }) => ({ cipher: item, label: parentAndLeaf(path)[1] }));
+}
+
+export interface FillOption {
+  // Column the value comes from, or null to add the field empty.
+  from: number | null;
+  value: string;
+  type: CustomFieldType;
+}
+
+// Ways to add a custom field that some compared items lack: each distinct value an item
+// has (keeping that item's field type, so a hidden field stays hidden), then empty.
+// Only custom fields qualify; login, card and other built-in fields belong to the item type.
+// `values` may hold undefined for locked columns, which never act as a source.
+export function missingFieldFillOptions(
+  row: { key: string; status: CompareStatus; values: Array<string | null | undefined> },
+  ciphers: readonly Cipher[]
+): FillOption[] {
+  if (row.status !== 'missing' || !row.key.startsWith('field:')) return [];
+  const name = row.key.slice('field:'.length);
+  const out: FillOption[] = [];
+  const seen = new Set<string>();
+  let emptyType: CustomFieldType | null = null;
+  row.values.forEach((value, index) => {
+    if (value === null || value === undefined) return;
+    const field = (ciphers[index]?.fields || []).find((item) => item.decName === name);
+    const type = Number(field?.type);
+    // Unnamed fields cannot be matched by name; linked fields point at the item's own data.
+    if (!field || ![0, 1, 2].includes(type)) return;
+    emptyType ??= type as CustomFieldType;
+    // An empty source is the same as "add empty", offered once at the end.
+    if (!value || seen.has(value)) return;
+    seen.add(value);
+    out.push({ from: index, value, type: type as CustomFieldType });
+  });
+  if (emptyType !== null) out.push({ from: null, value: '', type: emptyType });
+  return out;
+}
+
+// The draft with one more custom field, or unchanged when a field of that name already exists
+// (another device may have added it since the comparison was drawn).
+export function addFieldToDraft(draft: VaultDraft, field: { label: string; value: string; type: CustomFieldType }): VaultDraft {
+  if (draft.customFields.some((item) => item.label === field.label)) return draft;
+  return { ...draft, customFields: [...draft.customFields, { type: field.type, label: field.label, value: field.value }] };
 }

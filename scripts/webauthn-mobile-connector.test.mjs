@@ -128,7 +128,7 @@ test('runtime uses Bitwarden-compatible replacement navigation', async () => {
 });
 
 test('Service Worker keeps connector navigations out of the SPA shell', async () => {
-  const config = await readFile(new URL('../webapp/vite.config.ts', import.meta.url), 'utf8');
+  const config = await readFile(new URL('../webapp/service-worker-source.ts', import.meta.url), 'utf8');
   assert.match(config, /url\.pathname\.endsWith\('-connector\.html'\)/);
   assert.match(config, /connectorNavigation\(request\)/);
   assert.match(config, /WebAuthn connector is unavailable while offline/);

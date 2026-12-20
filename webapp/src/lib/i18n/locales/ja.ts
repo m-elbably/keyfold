@@ -1590,7 +1590,13 @@ const ja: Record<string, string> = {
   "txt_compare_missing": "なし",
   "txt_compare_summary": "{total} 件中 {count} 件のフィールドが異なるか欠けています",
   "txt_compare_all_same": "すべてのフィールドが一致しています",
-  "txt_compare_only_differences": "差分のみ"
+  "txt_compare_only_differences": "差分のみ",
+  "txt_compare_fill_empty": "空で追加",
+  "txt_compare_fill_from": "{env} の値を使用",
+  "txt_compare_fill_all": "不足している {count} 件に追加",
+  "txt_compare_add_to": "{name} を {env} に追加",
+  "txt_compare_field_added": "{name} を {count} 件のアイテムに追加しました",
+  "txt_compare_empty": "空"
 };
 
 export default ja;

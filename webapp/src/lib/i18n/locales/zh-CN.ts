@@ -1543,7 +1543,13 @@ Object.assign(zhCN, {
   "txt_compare_missing": "缺失",
   "txt_compare_summary": "{total} 个字段中有 {count} 个不同或缺失",
   "txt_compare_all_same": "所有字段一致",
-  "txt_compare_only_differences": "仅显示差异"
+  "txt_compare_only_differences": "仅显示差异",
+  "txt_compare_fill_empty": "添加空值",
+  "txt_compare_fill_from": "使用 {env} 的值",
+  "txt_compare_fill_all": "添加到 {count} 个缺失项",
+  "txt_compare_add_to": "将 {name} 添加到 {env}",
+  "txt_compare_field_added": "已将 {name} 添加到 {count} 个项目",
+  "txt_compare_empty": "空"
 });
 
 export default zhCN;

@@ -58,6 +58,8 @@ export function PopoverMenu(props: MenuState & { onClose: () => void }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        // Close only the menu, not a dialog it was opened from.
+        event.stopPropagation();
         props.onClose();
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
