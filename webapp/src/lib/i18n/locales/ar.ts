@@ -1066,6 +1066,8 @@ const ar: Record<string, string> = {
   "txt_send_unavailable": "الإرسال غير متاح.",
   "txt_send_updated": "تم تحديث الإرسال",
   "txt_sign_out": "تسجيل الخروج",
+  "txt_change_avatar": "تغيير الصورة الرمزية",
+  "txt_remove_avatar": "إزالة الصورة الرمزية",
   "txt_ssh_key": "مفتاح SSH",
   "txt_ssn": "SSN",
   "txt_state_province": "الولاية / المقاطعة",

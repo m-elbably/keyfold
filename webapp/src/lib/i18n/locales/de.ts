@@ -1013,6 +1013,8 @@ const de: Record<string, string> = {
   "txt_send_unavailable": "Sendung nicht verfügbar.",
   "txt_send_updated": "Sendung aktualisiert",
   "txt_sign_out": "Abmelden",
+  "txt_change_avatar": "Avatar ändern",
+  "txt_remove_avatar": "Avatar entfernen",
   "txt_ssh_key": "SSH-Schlüssel",
   "txt_ssn": "SSN",
   "txt_state_province": "Bundesland / Provinz",

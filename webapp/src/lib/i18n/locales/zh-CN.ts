@@ -1016,6 +1016,8 @@ const zhCN: Record<string, string> = {
   "txt_send_unavailable": "Send 不可用。",
   "txt_send_updated": "Send 已更新",
   "txt_sign_out": "退出登录",
+  "txt_change_avatar": "更换头像",
+  "txt_remove_avatar": "移除头像",
   "txt_ssh_key": "SSH 密钥",
   "txt_ssn": "社保号",
   "txt_state_province": "省 / 州",

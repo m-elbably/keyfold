@@ -1013,6 +1013,8 @@ const sv: Record<string, string> = {
   "txt_send_unavailable": "Sändning otillgänglig.",
   "txt_send_updated": "Sändning uppdaterad",
   "txt_sign_out": "Logga ut",
+  "txt_change_avatar": "Byt profilbild",
+  "txt_remove_avatar": "Ta bort profilbild",
   "txt_ssh_key": "SSH-nyckel",
   "txt_ssn": "SSN",
   "txt_state_province": "Delstat / Provins",
