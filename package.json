@@ -1,6 +1,6 @@
 {
   "name": "keyfold",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Minimal Bitwarden-compatible server running on Cloudflare Workers",
   "license": "LGPL-3.0",
   "main": "src/index.ts",
