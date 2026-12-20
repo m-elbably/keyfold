@@ -34,6 +34,7 @@
     "deploy:kv": "node scripts/ensure-kv.cjs && wrangler deploy -c wrangler.kv.toml",
     "deploy:demo": "npm run build:demo && wrangler pages deploy dist --project-name nw-demo",
     "test:jwt": "tsx --test scripts/jwt-token-types.test.ts",
+    "test:locale-detection": "tsx --tsconfig webapp/tsconfig.json --test scripts/locale-detection.test.ts",
     "test:cipher-diff": "tsx --test scripts/cipher-diff.test.ts",
     "test:service-worker": "tsx --test scripts/service-worker.test.ts",
     "test:e2e": "playwright test"
