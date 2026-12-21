@@ -128,3 +128,21 @@ export function envFieldChanges(fields: readonly EnvField[], text: string): EnvC
   }
   return { added, changed, removed: [...before.keys()].filter((key) => !after.has(key)) };
 }
+
+// Import: adds the pairs as hidden fields; a field that already has the label gets the new value.
+export function mergeEnvFields<T extends EnvField>(fields: readonly T[], text: string): { fields: T[]; changes: EnvChanges } {
+  const next = [...fields];
+  const added = new Set<string>();
+  const changed = new Set<string>();
+  for (const { key, value } of parseDotenv(text)) {
+    const index = next.findIndex((field) => field.type !== 3 && field.label === key);
+    if (index < 0) {
+      added.add(key);
+      next.push({ type: 1, label: key, value } as T);
+    } else {
+      if (!added.has(key) && next[index].value !== value) changed.add(key);
+      next[index] = { ...next[index], value };
+    }
+  }
+  return { fields: next, changes: { added: [...added], changed: [...changed], removed: [] } };
+}

@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks';
-import { CheckSquare, Clock3, Pencil, RefreshCw, ShieldCheck, ShieldOff, Trash2 } from 'lucide-preact';
+import { Globe, Monitor, MoreHorizontal, Pencil, Puzzle, ShieldCheck, ShieldOff, Smartphone, Trash2 } from 'lucide-preact';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import LoadingState from '@/components/LoadingState';
 import PendingAuthRequestsPanel from '@/components/PendingAuthRequestsPanel';
+import { RefreshButton, SettingsEmpty, SettingsFrame, SettingsGroup, SettingsRow, SettingsTag, formatSettingsDate } from '@/components/SettingsLayout';
+import { PopoverMenu, anchoredMenu, type MenuEntry, type MenuState } from '@/components/vault/explorer-shared';
 import type { AuthRequest, AuthorizedDevice } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
@@ -25,13 +27,6 @@ interface SecurityDevicesPageProps {
   onRemoveSelectedDevices: (devices: AuthorizedDevice[]) => void;
   onRevokeAll: () => void;
   onRemoveAll: () => void;
-}
-
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return t('txt_dash');
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return t('txt_dash');
-  return date.toLocaleString();
 }
 
 function isPermanentTrust(value: string | null | undefined): boolean {
@@ -61,10 +56,18 @@ function mapDeviceTypeName(type: number): string {
   }
 }
 
+function deviceIcon(type: number) {
+  if (type <= 1) return <Smartphone size={17} />;
+  if (type <= 5) return <Puzzle size={17} />;
+  if (type <= 8) return <Monitor size={17} />;
+  return <Globe size={17} />;
+}
+
 export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
   const [editingDevice, setEditingDevice] = useState<AuthorizedDevice | null>(null);
   const [deviceNote, setDeviceNote] = useState('');
   const [savingNote, setSavingNote] = useState(false);
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
   const currentDeviceIdentifier = props.currentDeviceIdentifier;
   const selectableDevices = props.devices.filter((device) => (
@@ -99,12 +102,44 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
     ));
   }
 
+  function deviceHelp(device: AuthorizedDevice): string {
+    const parts = [mapDeviceTypeName(device.type), t('txt_last_seen_value', { value: formatSettingsDate(device.lastSeenAt || device.revisionDate) })];
+    if (device.trusted) {
+      parts.push(isPermanentTrust(device.trustedUntil) ? t('txt_permanent_trust') : t('txt_trusted_until_value', { value: formatSettingsDate(device.trustedUntil) }));
+    }
+    return parts.join(' · ');
+  }
+
+  function deviceMenu(device: AuthorizedDevice): MenuEntry[] {
+    const stored = device.hasStoredDevice !== false;
+    const entries: MenuEntry[] = [];
+    if (stored) {
+      entries.push({
+        label: t('txt_rename'),
+        icon: <Pencil size={14} />,
+        group: 'edit',
+        onSelect: () => {
+          setEditingDevice(device);
+          setDeviceNote(device.deviceNote || device.name || '');
+        },
+      });
+    }
+    if (device.trusted && device.trustedUntil && !isPermanentTrust(device.trustedUntil)) {
+      entries.push({ label: t('txt_trust_permanently'), icon: <ShieldCheck size={14} />, group: 'trust', onSelect: () => props.onTrustPermanently(device) });
+    }
+    if (device.trusted) {
+      entries.push({ label: t('txt_revoke_trust'), icon: <ShieldOff size={14} />, group: 'trust', onSelect: () => props.onRevokeTrust(device) });
+    }
+    if (stored) {
+      entries.push({ label: t('txt_remove_device'), icon: <Trash2 size={14} />, group: 'remove', danger: true, onSelect: () => props.onRemoveDevice(device) });
+    }
+    return entries;
+  }
+
   return (
     <>
-      <div className="stack">
+      <SettingsFrame title={t('txt_devices')}>
         <PendingAuthRequestsPanel
-          className="card"
-          loadingVariant="compact"
           pendingAuthRequests={props.pendingAuthRequests}
           pendingAuthRequestsLoading={props.pendingAuthRequestsLoading}
           pendingAuthRequestsRefreshing={props.pendingAuthRequestsRefreshing}
@@ -113,191 +148,84 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
           onDenyAuthRequest={props.onDenyAuthRequest}
         />
 
-        <section className="card">
-          <div className="section-head">
-            <div>
-              <h3 className="flush-title">{t('txt_authorized_devices')}</h3>
-              <div className="muted-inline section-note">
-                {t('txt_manage_device_sessions_and_30_day_totp_trusted_sessions')}
-              </div>
-            </div>
-            <div className="actions">
-              <button type="button" className="btn btn-secondary small" disabled={props.loading} onClick={props.onRefresh}>
-                <RefreshCw size={14} className="btn-icon" />
-                {t('txt_refresh')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary small"
-                disabled={props.loading || selectableDevices.length === 0}
-                onClick={toggleSelectAllDevices}
-              >
-                <CheckSquare size={14} className="btn-icon" />
-                {allSelectableSelected ? t('txt_clear_selection') : t('txt_select_all')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger small"
-                disabled={selectedDevices.length === 0}
-                onClick={() => {
-                  props.onRemoveSelectedDevices(selectedDevices);
-                  setSelectedDeviceIds([]);
-                }}
-              >
-                <Trash2 size={14} className="btn-icon" />
-                {t('txt_remove_selected_devices', { count: selectedDevices.length })}
-              </button>
-              <button type="button" className="btn btn-danger small" onClick={props.onRevokeAll}>
-                <ShieldOff size={14} className="btn-icon" />
-                {t('txt_revoke_all_trusted')}
-              </button>
-              <button type="button" className="btn btn-danger small" onClick={props.onRemoveAll}>
-                <Trash2 size={14} className="btn-icon" />
-                {t('txt_remove_all_devices')}
-              </button>
-            </div>
-          </div>
-          {!!props.error && (
-            <div className="local-error">
-              <span>{props.error}</span>
-              <button type="button" className="btn btn-secondary small" disabled={props.loading} onClick={props.onRefresh}>
-                <RefreshCw size={14} className="btn-icon" />
-                {t('txt_refresh')}
-              </button>
-            </div>
+        <SettingsGroup
+          title={t('txt_authorized_devices')}
+          action={(
+            <>
+              {selectedDevices.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger small"
+                  onClick={() => {
+                    props.onRemoveSelectedDevices(selectedDevices);
+                    setSelectedDeviceIds([]);
+                  }}
+                >
+                  {t('txt_remove_selected_devices', { count: selectedDevices.length })}
+                </button>
+              )}
+              {selectableDevices.length > 1 && (
+                <button type="button" className="btn btn-secondary small" disabled={props.loading} onClick={toggleSelectAllDevices}>
+                  {allSelectableSelected ? t('txt_clear_selection') : t('txt_select_all')}
+                </button>
+              )}
+              <RefreshButton label={`${t('txt_refresh')}: ${t('txt_authorized_devices')}`} busy={props.loading} onClick={props.onRefresh} />
+            </>
           )}
-          <table className="table authorized-devices-table">
-          <colgroup>
-            <col className="authorized-devices-col-select" />
-            <col className="authorized-devices-col-device" />
-            <col className="authorized-devices-col-type" />
-            <col className="authorized-devices-col-status" />
-            <col className="authorized-devices-col-date" />
-            <col className="authorized-devices-col-date" />
-            <col className="authorized-devices-col-trust" />
-            <col className="authorized-devices-col-actions" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th><span className="sr-only">{t('txt_select')}</span></th>
-              <th>{t('txt_device')}</th>
-              <th>{t('txt_type')}</th>
-              <th>{t('txt_status')}</th>
-              <th>{t('txt_added')}</th>
-              <th>{t('txt_last_seen')}</th>
-              <th>{t('txt_trusted_until')}</th>
-              <th>{t('txt_actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {props.devices.map((device) => (
-              <tr key={device.identifier}>
-                <td data-label={t('txt_select')}>
-                  <input
-                    type="checkbox"
-                    className="authorized-device-checkbox"
-                    checked={selectedDeviceIdSet.has(device.identifier)}
-                    disabled={device.identifier === currentDeviceIdentifier}
-                    aria-label={t('txt_select_device_name', { name: device.name || t('txt_unknown_device') })}
-                    onChange={() => toggleSelectedDevice(device)}
-                  />
-                </td>
-                <td data-label={t('txt_device')}>
-                  <div>{device.name || t('txt_unknown_device')}</div>
-                  {!!device.deviceNote && !!device.systemName && device.systemName !== device.name && (
-                    <div className="muted-inline">{device.systemName}</div>
-                  )}
-                  <div className="muted-inline">{device.identifier}</div>
-                </td>
-                <td data-label={t('txt_type')}>{mapDeviceTypeName(device.type)}</td>
-                <td data-label={t('txt_status')}>
-                  <span className={`device-status-pill ${device.online ? 'online' : 'offline'}`}>
-                    {device.online ? t('txt_online') : t('txt_offline')}
-                  </span>
-                </td>
-                <td data-label={t('txt_added')}>{formatDateTime(device.creationDate)}</td>
-                <td data-label={t('txt_last_seen')}>{formatDateTime(device.lastSeenAt || device.revisionDate)}</td>
-                <td data-label={t('txt_trusted_until')}>
-                  {device.trusted ? (
-                    <div className="trusted-cell">
-                      <Clock3 size={13} />
-                      <span>{isPermanentTrust(device.trustedUntil) ? t('txt_permanent_trust') : formatDateTime(device.trustedUntil)}</span>
-                    </div>
-                  ) : (
-                    <span className="muted-inline">{t('txt_not_trusted')}</span>
-                  )}
-                </td>
-                <td data-label={t('txt_actions')}>
-                  <div className="actions authorized-devices-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary small"
-                      title={t('txt_untrust')}
-                      aria-label={t('txt_untrust')}
-                      disabled={!device.trusted}
-                      onClick={() => props.onRevokeTrust(device)}
-                    >
-                      <ShieldOff size={14} className="btn-icon" />
-                      <span className="device-action-label">{t('txt_untrust')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary small"
-                      title={t('txt_trust_permanently')}
-                      aria-label={t('txt_trust_permanently')}
-                      disabled={!device.trusted || !device.trustedUntil || isPermanentTrust(device.trustedUntil)}
-                      onClick={() => props.onTrustPermanently(device)}
-                    >
-                      <ShieldCheck size={14} className="btn-icon" />
-                      <span className="device-action-label">{t('txt_trust_permanently')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary small"
-                      title={t('txt_device_note')}
-                      aria-label={t('txt_device_note')}
-                      disabled={device.hasStoredDevice === false}
-                      onClick={() => {
-                        setEditingDevice(device);
-                        setDeviceNote(device.deviceNote || device.name || '');
-                      }}
-                    >
-                      <Pencil size={14} className="btn-icon" />
-                      <span className="device-action-label">{t('txt_device_note')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger small"
-                      title={t('txt_delete')}
-                      aria-label={t('txt_delete')}
-                      disabled={device.hasStoredDevice === false}
-                      onClick={() => props.onRemoveDevice(device)}
-                    >
-                      <Trash2 size={14} className="btn-icon" />
-                      <span className="device-action-label">{t('txt_delete')}</span>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {props.loading && props.devices.length === 0 && (
-              <tr>
-                <td colSpan={8}>
-                  <LoadingState lines={5} compact />
-                </td>
-              </tr>
-            )}
-            {!props.loading && props.devices.length === 0 && (
-              <tr>
-                <td colSpan={8}>
-                  <div className="empty empty-comfortable">{t('txt_no_devices_found')}</div>
-                </td>
-              </tr>
-            )}
-          </tbody>
-          </table>
-        </section>
-      </div>
+        >
+          {!!props.error && <div className="settings-error" role="alert">{props.error}</div>}
+          {props.devices.map((device) => {
+            const name = device.name || t('txt_unknown_device');
+            const isCurrent = device.identifier === currentDeviceIdentifier;
+            const entries = deviceMenu(device);
+            return (
+              <SettingsRow
+                key={device.identifier}
+                lead={(
+                  <>
+                    <input
+                      type="checkbox"
+                      className="settings-check"
+                      checked={selectedDeviceIdSet.has(device.identifier)}
+                      disabled={isCurrent}
+                      aria-label={t('txt_select_device_name', { name })}
+                      onChange={() => toggleSelectedDevice(device)}
+                    />
+                    <span className="settings-icon" aria-hidden="true">{deviceIcon(device.type)}</span>
+                  </>
+                )}
+                title={name}
+                tags={(
+                  <>
+                    {isCurrent && <SettingsTag tone="accent">{t('txt_this_browser')}</SettingsTag>}
+                    {device.online && <SettingsTag tone="ok">{t('txt_online')}</SettingsTag>}
+                  </>
+                )}
+                help={deviceHelp(device)}
+              >
+                {entries.length > 0 && (
+                  <button type="button" className="explorer-icon-btn" aria-haspopup="menu" title={t('txt_more_actions')} aria-label={`${t('txt_more_actions')}: ${name}`} onClick={(event) => setMenu(anchoredMenu(event, entries))}>
+                    <MoreHorizontal size={16} />
+                  </button>
+                )}
+              </SettingsRow>
+            );
+          })}
+          {props.devices.length === 0 && (props.loading
+            ? <LoadingState lines={3} compact />
+            : <SettingsEmpty>{t('txt_no_devices_found')}</SettingsEmpty>)}
+        </SettingsGroup>
+
+        <SettingsGroup title={t('txt_all_devices')}>
+          <SettingsRow title={t('txt_revoke_all_trusted_devices')} help={t('txt_revoke_all_trust_help')}>
+            <button type="button" className="btn btn-secondary small" aria-label={t('txt_revoke_all_trusted_devices')} onClick={props.onRevokeAll}>{t('txt_revoke_trust')}</button>
+          </SettingsRow>
+          <SettingsRow title={t('txt_remove_all_devices')} help={t('txt_remove_all_devices_help')}>
+            <button type="button" className="btn btn-danger small" aria-label={t('txt_remove_all_devices')} onClick={props.onRemoveAll}>{t('txt_remove')}</button>
+          </SettingsRow>
+        </SettingsGroup>
+      </SettingsFrame>
+      {menu && <PopoverMenu {...menu} onClose={() => setMenu(null)} />}
 
       <ConfirmDialog
         open={!!editingDevice}
@@ -323,6 +251,15 @@ export default function SecurityDevicesPage(props: SecurityDevicesPageProps) {
             value={deviceNote}
             onInput={(e) => setDeviceNote((e.currentTarget as HTMLInputElement).value)}
           />
+          {editingDevice && (
+            <span className="field-help">
+              {[
+                editingDevice.systemName,
+                `${t('txt_added')}: ${formatSettingsDate(editingDevice.creationDate)}`,
+                editingDevice.identifier,
+              ].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </label>
       </ConfirmDialog>
     </>

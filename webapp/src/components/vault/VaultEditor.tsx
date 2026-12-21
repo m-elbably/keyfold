@@ -1,19 +1,24 @@
 import type { RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
-import { ArrowDown, ArrowUp, CheckCheck, Download, FileCode2, ListPlus, Paperclip, Plus, QrCode, RefreshCw, Star, StarOff, Trash2, Upload, X } from 'lucide-preact';
+import type { ComponentChildren } from 'preact';
+import { ArrowDown, ArrowUp, Download, Eye, EyeOff, FileCode2, ListPlus, Paperclip, Plus, QrCode, RefreshCw, Upload, WandSparkles, X } from 'lucide-preact';
 import jsQR from 'jsqr';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
-import { envFieldChanges, envFieldsText, parseDotenv, replaceEnvFields } from '@/lib/dotenv';
-import EnvEditor, { EnvChangeSummary } from '@/components/vault/EnvEditor';
+import { useDialogLifecycle } from '@/components/ConfirmDialog';
+import ModalFrame from '@/components/vault/ModalFrame';
+import EnvFieldsDialog from '@/components/vault/EnvFieldsDialog';
+import { PopoverMenu, anchoredMenu, type MenuState } from '@/components/vault/explorer-shared';
 import { normalizeTotpInput } from '@/lib/crypto';
 import type { Cipher, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import { folderPickerOptions } from '@/lib/folder-tree';
 import { t } from '@/lib/i18n';
+import { generatePassword, readGeneratorSettings } from '@/lib/password-generator';
 import { cardBrand } from '@/lib/import-format-shared';
 import {
   CARD_BRAND_OPTIONS,
   CardBrandIcon,
+  CreateTypeIcon,
+  TypeIcon,
   cipherTypeLabel,
   createEmptyLoginUri,
   formatAttachmentSize,
@@ -53,7 +58,6 @@ interface VaultEditorProps {
   onDownloadAttachment: (cipher: Cipher, attachmentId: string) => void;
   onPatchDraftCustomField: (index: number, patch: Partial<VaultDraftField>) => void;
   onUpdateDraftCustomFields: (fields: VaultDraftField[]) => void;
-  onOpenFieldModal: () => void;
   onSave: () => void;
   onCancel: () => void;
   onDeleteSelected: () => void;
@@ -77,59 +81,77 @@ function WebsiteRow(props: WebsiteRowProps) {
   const websiteMatchOptions = getWebsiteMatchOptions();
 
   return (
-    <div className="website-row">
-      <input
-        className="input"
-        value={props.uriEntry.uri}
-        onInput={(e) => props.onUpdateUri(props.index, (e.currentTarget as HTMLInputElement).value)}
-      />
-      <select
-        className="input website-match-select"
-        value={props.uriEntry.match == null ? '' : String(props.uriEntry.match)}
-        onInput={(e) => {
-          const raw = (e.currentTarget as HTMLSelectElement).value;
-          props.onUpdateMatch(props.index, raw === '' ? null : Number(raw));
-        }}
-      >
-        {websiteMatchOptions.map((option) => (
-          <option key={`website-match-${String(option.value)}`} value={option.value == null ? '' : String(option.value)}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <div className="website-order-actions">
-        <button
-          type="button"
-          className="btn btn-secondary small icon-only website-order-btn"
-          title={t('txt_move_up')}
-          aria-label={t('txt_move_up')}
-          disabled={!props.canMoveUp}
-          onClick={() => props.onMove(props.index, props.index - 1)}
+    <div className="field form-website">
+      <span>{t('txt_website')}</span>
+      <div className="secret-input">
+        <input
+          className="input"
+          type="text"
+          inputMode="url"
+          placeholder="https://example.com"
+          aria-label={t('txt_website')}
+          value={props.uriEntry.uri}
+          onInput={(e) => props.onUpdateUri(props.index, (e.currentTarget as HTMLInputElement).value)}
+        />
+        <select
+          className="input form-match"
+          aria-label={t('txt_uri_match_detection')}
+          title={t('txt_uri_match_detection')}
+          value={props.uriEntry.match == null ? '' : String(props.uriEntry.match)}
+          onInput={(e) => {
+            const raw = (e.currentTarget as HTMLSelectElement).value;
+            props.onUpdateMatch(props.index, raw === '' ? null : Number(raw));
+          }}
         >
-          <ArrowUp size={14} className="btn-icon" />
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary small icon-only website-order-btn"
-          title={t('txt_move_down')}
-          aria-label={t('txt_move_down')}
-          disabled={!props.canMoveDown}
-          onClick={() => props.onMove(props.index, props.index + 1)}
-        >
-          <ArrowDown size={14} className="btn-icon" />
-        </button>
+          {websiteMatchOptions.map((option) => (
+            <option key={`website-match-${String(option.value)}`} value={option.value == null ? '' : String(option.value)}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {(props.canMoveUp || props.canMoveDown) && (
+          <>
+            <button type="button" className="explorer-icon-btn" title={t('txt_move_up')} aria-label={t('txt_move_up')} disabled={!props.canMoveUp} onClick={() => props.onMove(props.index, props.index - 1)}>
+              <ArrowUp size={14} />
+            </button>
+            <button type="button" className="explorer-icon-btn" title={t('txt_move_down')} aria-label={t('txt_move_down')} disabled={!props.canMoveDown} onClick={() => props.onMove(props.index, props.index + 1)}>
+              <ArrowDown size={14} />
+            </button>
+          </>
+        )}
+        {props.canRemove && (
+          <button type="button" className="explorer-icon-btn" title={t('txt_remove')} aria-label={t('txt_remove')} onClick={() => props.onRemove(props.index)}>
+            <X size={15} />
+          </button>
+        )}
       </div>
-      {props.canRemove && (
-        <button
-          type="button"
-          className="btn btn-secondary small icon-only website-remove-btn"
-          title={t('txt_remove')}
-          aria-label={t('txt_remove')}
-          onClick={() => props.onRemove(props.index)}
-        >
-          <X size={14} className="btn-icon" />
-        </button>
-      )}
+    </div>
+  );
+}
+
+// A field for a secret: masked until revealed. Masking is done in CSS, not with type=password,
+// so values keep their line breaks and browsers do not offer to save them.
+function SecretInput(props: { label: string; value: string; multiline?: boolean; disabled?: boolean; placeholder?: string; onInput: (value: string) => void; children?: ComponentChildren }) {
+  const [revealed, setRevealed] = useState(false);
+  const toggleLabel = `${revealed ? t('txt_hide') : t('txt_reveal')}: ${props.label}`;
+  const shared = {
+    className: `input ${props.multiline ? 'modal-multiline' : ''} ${revealed ? '' : 'masked'}`,
+    'aria-label': props.label,
+    value: props.value,
+    disabled: props.disabled,
+    placeholder: props.placeholder,
+    spellcheck: false,
+    autocomplete: 'off',
+  } as const;
+  return (
+    <div className="secret-input">
+      {props.multiline
+        ? <textarea {...shared} rows={1} onInput={(event) => props.onInput(event.currentTarget.value)} />
+        : <input {...shared} onInput={(event) => props.onInput(event.currentTarget.value)} />}
+      <button type="button" className="explorer-icon-btn" title={toggleLabel} aria-label={toggleLabel} aria-pressed={revealed} onClick={() => setRevealed((value) => !value)}>
+        {revealed ? <EyeOff size={16} /> : <Eye size={16} />}
+      </button>
+      {props.children}
     </div>
   );
 }
@@ -141,28 +163,8 @@ export default function VaultEditor(props: VaultEditorProps) {
     ? [...CARD_BRAND_OPTIONS, normalizedDraftCardBrand]
     : CARD_BRAND_OPTIONS;
   const totpQrVideoRef = useRef<HTMLVideoElement | null>(null);
-  // null = dialog closed. Import merges: pairs become hidden fields, an existing label is updated.
-  // Bulk edit replaces: the text is the whole list of text and hidden fields, one per line.
-  const [envDialog, setEnvDialog] = useState<{ mode: 'import' | 'bulk'; text: string } | null>(null);
-  const envText = envDialog?.text || '';
-  const bulkResult = envDialog?.mode === 'bulk' ? replaceEnvFields(props.draft.customFields, envText) : null;
-  const envChanges = envDialog?.mode === 'bulk' ? envFieldChanges(props.draft.customFields, envText) : null;
-  function applyEnv(): void {
-    if (bulkResult) {
-      if (bulkResult.invalid.length) return;
-      props.onUpdateDraftCustomFields(bulkResult.fields);
-      setEnvDialog(null);
-      return;
-    }
-    const fields = [...props.draft.customFields];
-    for (const { key, value } of parseDotenv(envText)) {
-      const existing = fields.findIndex((field) => field.type !== 3 && field.label === key);
-      if (existing >= 0) fields[existing] = { ...fields[existing], value };
-      else fields.push({ type: 1, label: key, value });
-    }
-    props.onUpdateDraftCustomFields(fields);
-    setEnvDialog(null);
-  }
+  const [envDialog, setEnvDialog] = useState<'import' | 'bulk' | null>(null);
+  const [typeMenu, setTypeMenu] = useState<MenuState | null>(null);
   const totpQrFileRef = useRef<HTMLInputElement | null>(null);
   const totpQrStreamRef = useRef<MediaStream | null>(null);
   const totpQrFrameRef = useRef<number | null>(null);
@@ -368,35 +370,55 @@ export default function VaultEditor(props: VaultEditorProps) {
     props.onReorderDraftLoginUri(fromIndex, toIndex);
   };
 
+  const addField = (type: 0 | 1 | 2) => props.onUpdateDraftCustomFields([
+    ...props.draft.customFields,
+    { type, label: '', value: type === 2 ? 'false' : '' },
+  ]);
+
+  // The content of a note, so it comes first there and last elsewhere.
+  const notes = (
+    <div className="form-card">
+      <label className={`field is-stacked ${props.draft.type === 2 ? 'is-tall' : ''}`}>
+        <span>{t('txt_notes')}</span>
+        <textarea className="input modal-multiline" rows={props.draft.type === 2 ? 8 : 3} value={props.draft.notes} onInput={(e) => props.onUpdateDraft({ notes: (e.currentTarget as HTMLTextAreaElement).value })} />
+      </label>
+    </div>
+  );
+
+  const footer = (
+    <>
+      {!props.isCreating && props.selectedCipher && (
+        <button type="button" className="modal-trash" disabled={props.busy} onClick={props.onDeleteSelected}>{t('txt_move_to_trash')}</button>
+      )}
+      {props.localError && <span className="local-error" role="alert">{props.localError}</span>}
+      <span className="explorer-scope-spacer" />
+      <button type="button" className="btn btn-secondary" disabled={props.busy} onClick={props.onCancel}>{t('txt_cancel')}</button>
+      <button type="submit" className="btn btn-primary" disabled={props.busy}>{t('txt_save')}</button>
+    </>
+  );
+
   return (
     <>
-      <div className="card">
-        <div className="section-head">
-          <h3 className="detail-title">{props.isCreating ? t('txt_new_type_header', { type: cipherTypeLabel(props.draft.type) }) : t('txt_edit_type_header', { type: cipherTypeLabel(props.draft.type) })}</h3>
-          <button type="button" className={`btn btn-secondary small ${props.draft.favorite ? 'star-on' : ''}`} onClick={() => props.onUpdateDraft({ favorite: !props.draft.favorite })}>
-            {props.draft.favorite ? <Star size={14} className="btn-icon" /> : <StarOff size={14} className="btn-icon" />}
-            {t('txt_favorite')}
-          </button>
-        </div>
-        <div className="field-grid">
+      <ModalFrame
+        title={t(props.isCreating ? 'txt_new_type_header' : 'txt_edit_type_header', { type: cipherTypeLabel(props.draft.type) })}
+        icon={<TypeIcon type={props.draft.type} />}
+        onTitleClick={props.isCreating ? (event) => setTypeMenu(anchoredMenu(event, createTypeOptions.map((option) => ({
+          label: option.label,
+          icon: <CreateTypeIcon type={option.type} />,
+          checked: option.type === props.draft.type,
+          onSelect: () => {
+            props.onUpdateDraft({ type: option.type });
+            if (option.type === 5) props.onSeedSshDefaults();
+          },
+        })))) : undefined}
+        footer={footer}
+        onClose={() => !props.busy && props.onCancel()}
+        onSubmit={() => !props.busy && props.onSave()}
+      >
+      <div className="form-card">
           <label className="field">
-            <span>{t('txt_type')}</span>
-            <select
-              className="input"
-              value={props.draft.type}
-              disabled={!props.isCreating}
-              onInput={(e) => {
-                const nextType = Number((e.currentTarget as HTMLSelectElement).value);
-                props.onUpdateDraft({ type: nextType });
-                if (nextType === 5) props.onSeedSshDefaults();
-              }}
-            >
-              {createTypeOptions.map((option) => (
-                <option key={option.type} value={option.type}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <span>{t('txt_name')}</span>
+            <input className="input" value={props.draft.name} onInput={(e) => props.onUpdateDraft({ name: (e.currentTarget as HTMLInputElement).value })} />
           </label>
           <label className="field">
             <span>{t('txt_folder')}</span>
@@ -407,33 +429,34 @@ export default function VaultEditor(props: VaultEditorProps) {
               ))}
             </select>
           </label>
-        </div>
-        <label className="field">
-          <span>{t('txt_name')}</span>
-          <input className="input" value={props.draft.name} onInput={(e) => props.onUpdateDraft({ name: (e.currentTarget as HTMLInputElement).value })} />
-        </label>
       </div>
 
       {props.draft.type === 1 && (
-        <div className="card">
-          <h4>{t('txt_login_credentials')}</h4>
-          <div className="field-grid">
-            <label className="field">
-              <span>{t('txt_username')}</span>
-              <input className="input" value={props.draft.loginUsername} onInput={(e) => props.onUpdateDraft({ loginUsername: (e.currentTarget as HTMLInputElement).value })} />
-            </label>
-            <label className="field">
-              <span>{t('txt_password')}</span>
-              <input className="input" value={props.draft.loginPassword} onInput={(e) => props.onUpdateDraft({ loginPassword: (e.currentTarget as HTMLInputElement).value })} />
-            </label>
-          </div>
+        <div className="form-card">
           <label className="field">
-            <span>{t('txt_totp_secret')}</span>
-            <div className="input-action-wrap">
-              <input className="input" value={props.draft.loginTotp} onInput={(e) => props.onUpdateDraft({ loginTotp: (e.currentTarget as HTMLInputElement).value })} />
+            <span>{t('txt_username')}</span>
+            <input className="input" autocomplete="off" value={props.draft.loginUsername} onInput={(e) => props.onUpdateDraft({ loginUsername: (e.currentTarget as HTMLInputElement).value })} />
+          </label>
+          <div className="field">
+            <span>{t('txt_password')}</span>
+            <SecretInput label={t('txt_password')} value={props.draft.loginPassword} onInput={(loginPassword) => props.onUpdateDraft({ loginPassword })}>
               <button
                 type="button"
-                className="input-icon-btn"
+                className="explorer-icon-btn"
+                title={t('txt_generate_password')}
+                aria-label={t('txt_generate_password')}
+                onClick={() => props.onUpdateDraft({ loginPassword: generatePassword(readGeneratorSettings().password) })}
+              >
+                <WandSparkles size={16} />
+              </button>
+            </SecretInput>
+          </div>
+          <div className="field">
+            <span>{t('txt_authenticator_key')}</span>
+            <SecretInput label={t('txt_authenticator_key')} value={props.draft.loginTotp} onInput={(loginTotp) => props.onUpdateDraft({ loginTotp })}>
+              <button
+                type="button"
+                className="explorer-icon-btn"
                 title={t('txt_scan_totp_qr')}
                 aria-label={t('txt_scan_totp_qr')}
                 disabled={props.busy}
@@ -442,16 +465,14 @@ export default function VaultEditor(props: VaultEditorProps) {
                   setTotpQrOpen(true);
                 }}
               >
-                <QrCode size={18} className="btn-icon" />
+                <QrCode size={16} />
               </button>
-            </div>
-          </label>
-          <div className="section-head">
-            <h4>{t('txt_websites')}</h4>
-            <button type="button" className="btn btn-secondary small" onClick={addLoginUri}>
-              <Plus size={14} className="btn-icon" /> {t('txt_add_website')}
-            </button>
+            </SecretInput>
           </div>
+        </div>
+      )}
+      {props.draft.type === 1 && (
+        <div className="form-card">
           {props.draft.loginUris.map((uriEntry, index) => (
             <WebsiteRow
               key={`uri-${index}`}
@@ -466,57 +487,23 @@ export default function VaultEditor(props: VaultEditorProps) {
               onRemove={removeLoginUri}
             />
           ))}
-          {props.draft.loginFido2Credentials.length > 0 && (
-            <>
-              <div className="section-head passkeys-section-head">
-                <h4>{t('txt_passkeys')}</h4>
-              </div>
-              <div className="attachment-list">
-                {props.draft.loginFido2Credentials.map((credential, index) => {
-                  const createdAt = String(credential?.creationDate || '').trim();
-                  const label = createdAt
-                    ? t('txt_passkey_created_at_value', { value: formatHistoryTime(createdAt) })
-                    : t('txt_passkey');
-                  return (
-                    <div key={`login-passkey-${index}`} className="attachment-row">
-                      <div className="attachment-main">
-                        <div className="attachment-text">
-                          <strong>{t('txt_passkey')}</strong>
-                          <span>{label}</span>
-                        </div>
-                      </div>
-                      <div className="kv-actions">
-                        <button
-                          type="button" title={t('txt_remove')} aria-label={t('txt_remove')}
-                          className="btn btn-secondary small"
-                          disabled={props.busy}
-                          onClick={() => props.onRequestDeleteLoginPasskey(index)}
-                        >
-                          <X size={14} className="btn-icon" />
-                          {t('txt_remove')}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
+          <div className="modal-add-row">
+            <button type="button" className="modal-link" onClick={addLoginUri}><Plus size={14} /> {t('txt_add_website')}</button>
+          </div>
         </div>
       )}
 
       {props.draft.type === 3 && (
-        <div className="card">
-          <h4>{t('txt_card_details')}</h4>
-          <div className="field-grid">
+        <>
+          <div className="form-card">
             <label className="field"><span>{t('txt_cardholder_name')}</span><input className="input" value={props.draft.cardholderName} onInput={(e) => props.onUpdateDraft({ cardholderName: (e.currentTarget as HTMLInputElement).value })} /></label>
-            <label className="field">
+            <div className="field">
               <span>{t('txt_number')}</span>
-              <input
-                className="input"
+              <SecretInput
+                label={t('txt_number')}
+                placeholder="1234 1234 1234 1234"
                 value={props.draft.cardNumber}
-                onInput={(e) => {
-                  const value = (e.currentTarget as HTMLInputElement).value;
+                onInput={(value) => {
                   const detectedBrand = normalizeCardBrand(cardBrand(value) || '');
                   props.onUpdateDraft({
                     cardNumber: value,
@@ -524,7 +511,7 @@ export default function VaultEditor(props: VaultEditorProps) {
                   });
                 }}
               />
-            </label>
+            </div>
             <label className="field">
               <span>{t('txt_brand')}</span>
               <div className="card-brand-select-row">
@@ -541,28 +528,39 @@ export default function VaultEditor(props: VaultEditorProps) {
                 </select>
               </div>
             </label>
-            <label className="field"><span>{t('txt_security_code_cvv')}</span><input className="input" value={props.draft.cardCode} onInput={(e) => props.onUpdateDraft({ cardCode: (e.currentTarget as HTMLInputElement).value })} /></label>
-            <label className="field"><span>{t('txt_expiry_month')}</span><input className="input" value={props.draft.cardExpMonth} onInput={(e) => props.onUpdateDraft({ cardExpMonth: (e.currentTarget as HTMLInputElement).value })} /></label>
-            <label className="field"><span>{t('txt_expiry_year')}</span><input className="input" value={props.draft.cardExpYear} onInput={(e) => props.onUpdateDraft({ cardExpYear: (e.currentTarget as HTMLInputElement).value })} /></label>
+            <div className="field"><span>{t('txt_security_code_cvv')}</span><SecretInput label={t('txt_security_code_cvv')} value={props.draft.cardCode} onInput={(cardCode) => props.onUpdateDraft({ cardCode })} /></div>
+            <div className="field">
+              <span>{t('txt_expiry')}</span>
+              <div className="form-expiry">
+                <input className="input" inputMode="numeric" placeholder="MM" aria-label={t('txt_expiry_month')} value={props.draft.cardExpMonth} onInput={(e) => props.onUpdateDraft({ cardExpMonth: (e.currentTarget as HTMLInputElement).value })} />
+                <span aria-hidden="true">/</span>
+                <input className="input" inputMode="numeric" placeholder="YYYY" aria-label={t('txt_expiry_year')} value={props.draft.cardExpYear} onInput={(e) => props.onUpdateDraft({ cardExpYear: (e.currentTarget as HTMLInputElement).value })} />
+              </div>
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {props.draft.type === 4 && (
-        <div className="card">
-          <h4>{t('txt_identity_details')}</h4>
-          <div className="field-grid">
+        <>
+          <div className="form-card">
             <label className="field"><span>{t('txt_title')}</span><input className="input" value={props.draft.identTitle} onInput={(e) => props.onUpdateDraft({ identTitle: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_first_name')}</span><input className="input" value={props.draft.identFirstName} onInput={(e) => props.onUpdateDraft({ identFirstName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_middle_name')}</span><input className="input" value={props.draft.identMiddleName} onInput={(e) => props.onUpdateDraft({ identMiddleName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_last_name')}</span><input className="input" value={props.draft.identLastName} onInput={(e) => props.onUpdateDraft({ identLastName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_username')}</span><input className="input" value={props.draft.identUsername} onInput={(e) => props.onUpdateDraft({ identUsername: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_company')}</span><input className="input" value={props.draft.identCompany} onInput={(e) => props.onUpdateDraft({ identCompany: (e.currentTarget as HTMLInputElement).value })} /></label>
-            <label className="field"><span>{t('txt_ssn')}</span><input className="input" value={props.draft.identSsn} onInput={(e) => props.onUpdateDraft({ identSsn: (e.currentTarget as HTMLInputElement).value })} /></label>
+          </div>
+          <div className="form-card">
+            <div className="field"><span>{t('txt_ssn')}</span><SecretInput label={t('txt_ssn')} value={props.draft.identSsn} onInput={(identSsn) => props.onUpdateDraft({ identSsn })} /></div>
             <label className="field"><span>{t('txt_passport_number')}</span><input className="input" value={props.draft.identPassportNumber} onInput={(e) => props.onUpdateDraft({ identPassportNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_license_number')}</span><input className="input" value={props.draft.identLicenseNumber} onInput={(e) => props.onUpdateDraft({ identLicenseNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
+          </div>
+          <div className="form-card">
             <label className="field"><span>{t('txt_email')}</span><input className="input" value={props.draft.identEmail} onInput={(e) => props.onUpdateDraft({ identEmail: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_phone')}</span><input className="input" value={props.draft.identPhone} onInput={(e) => props.onUpdateDraft({ identPhone: (e.currentTarget as HTMLInputElement).value })} /></label>
+          </div>
+          <div className="form-card">
             <label className="field"><span>{t('txt_address_1')}</span><input className="input" value={props.draft.identAddress1} onInput={(e) => props.onUpdateDraft({ identAddress1: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_address_2')}</span><input className="input" value={props.draft.identAddress2} onInput={(e) => props.onUpdateDraft({ identAddress2: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_address_3')}</span><input className="input" value={props.draft.identAddress3} onInput={(e) => props.onUpdateDraft({ identAddress3: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -571,35 +569,20 @@ export default function VaultEditor(props: VaultEditorProps) {
             <label className="field"><span>{t('txt_postal_code')}</span><input className="input" value={props.draft.identPostalCode} onInput={(e) => props.onUpdateDraft({ identPostalCode: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_country')}</span><input className="input" value={props.draft.identCountry} onInput={(e) => props.onUpdateDraft({ identCountry: (e.currentTarget as HTMLInputElement).value })} /></label>
           </div>
-        </div>
+        </>
       )}
 
       {props.draft.type === 5 && (
-        <div className="card">
-          <div className="section-head">
-            <h4>{t('txt_ssh_key')}</h4>
-            <button
-              type="button"
-              className="btn btn-secondary small"
-              disabled={!props.isCreating}
-              onClick={() => props.onSeedSshDefaults(true)}
-            >
-              <RefreshCw size={14} className="btn-icon" /> {t('txt_regenerate')}
-            </button>
-          </div>
-          <label className="field">
+        <div className="form-card">
+          <div className="field">
             <span>{t('txt_private_key')}</span>
-            <textarea
-              className="input textarea"
-              value={props.draft.sshPrivateKey}
-              disabled={!props.isCreating}
-              onInput={(e) => props.onUpdateDraft({ sshPrivateKey: (e.currentTarget as HTMLTextAreaElement).value })}
-            />
-          </label>
+            <SecretInput multiline label={t('txt_private_key')} value={props.draft.sshPrivateKey} disabled={!props.isCreating} onInput={(sshPrivateKey) => props.onUpdateDraft({ sshPrivateKey })} />
+          </div>
           <label className="field">
             <span>{t('txt_public_key')}</span>
             <textarea
-              className="input textarea"
+              className="input modal-multiline"
+              rows={1}
               value={props.draft.sshPublicKey}
               disabled={!props.isCreating}
               onInput={(e) => props.onUpdateSshPublicKey((e.currentTarget as HTMLTextAreaElement).value)}
@@ -609,35 +592,42 @@ export default function VaultEditor(props: VaultEditorProps) {
             <span>{t('txt_fingerprint')}</span>
             <input className="input input-readonly" value={props.draft.sshFingerprint} readOnly />
           </label>
+          {props.isCreating && (
+            <div className="modal-add-row">
+              <button type="button" className="modal-link" onClick={() => props.onSeedSshDefaults(true)}><RefreshCw size={13} /> {t('txt_regenerate')}</button>
+            </div>
+          )}
         </div>
       )}
 
       {props.draft.type === 6 && (
-        <div className="card">
-          <h4>{t('txt_bank_account_details')}</h4>
-          <div className="field-grid">
+        <>
+          <div className="form-card">
             <label className="field"><span>{t('txt_bank_name')}</span><input className="input" value={props.draft.bankName} onInput={(e) => props.onUpdateDraft({ bankName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_name_on_account')}</span><input className="input" value={props.draft.bankNameOnAccount} onInput={(e) => props.onUpdateDraft({ bankNameOnAccount: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_account_type')}</span><input className="input" value={props.draft.bankAccountType} onInput={(e) => props.onUpdateDraft({ bankAccountType: (e.currentTarget as HTMLInputElement).value })} /></label>
-            <label className="field"><span>{t('txt_account_number')}</span><input className="input" value={props.draft.bankAccountNumber} onInput={(e) => props.onUpdateDraft({ bankAccountNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
+          </div>
+          <div className="form-card">
+            <div className="field"><span>{t('txt_account_number')}</span><SecretInput label={t('txt_account_number')} value={props.draft.bankAccountNumber} onInput={(bankAccountNumber) => props.onUpdateDraft({ bankAccountNumber })} /></div>
             <label className="field"><span>{t('txt_routing_number')}</span><input className="input" value={props.draft.bankRoutingNumber} onInput={(e) => props.onUpdateDraft({ bankRoutingNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_branch_number')}</span><input className="input" value={props.draft.bankBranchNumber} onInput={(e) => props.onUpdateDraft({ bankBranchNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
-            <label className="field"><span>{t('txt_pin')}</span><input className="input" value={props.draft.bankPin} onInput={(e) => props.onUpdateDraft({ bankPin: (e.currentTarget as HTMLInputElement).value })} /></label>
+            <div className="field"><span>{t('txt_pin')}</span><SecretInput label={t('txt_pin')} value={props.draft.bankPin} onInput={(bankPin) => props.onUpdateDraft({ bankPin })} /></div>
             <label className="field"><span>{t('txt_swift_code')}</span><input className="input" value={props.draft.bankSwiftCode} onInput={(e) => props.onUpdateDraft({ bankSwiftCode: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_iban')}</span><input className="input" value={props.draft.bankIban} onInput={(e) => props.onUpdateDraft({ bankIban: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_bank_contact_phone')}</span><input className="input" value={props.draft.bankContactPhone} onInput={(e) => props.onUpdateDraft({ bankContactPhone: (e.currentTarget as HTMLInputElement).value })} /></label>
           </div>
-        </div>
+        </>
       )}
 
       {props.draft.type === 7 && (
-        <div className="card">
-          <h4>{t('txt_drivers_license_details')}</h4>
-          <div className="field-grid">
+        <>
+          <div className="form-card">
             <label className="field"><span>{t('txt_first_name')}</span><input className="input" value={props.draft.licenseFirstName} onInput={(e) => props.onUpdateDraft({ licenseFirstName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_middle_name')}</span><input className="input" value={props.draft.licenseMiddleName} onInput={(e) => props.onUpdateDraft({ licenseMiddleName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_last_name')}</span><input className="input" value={props.draft.licenseLastName} onInput={(e) => props.onUpdateDraft({ licenseLastName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_date_of_birth')}</span><input className="input" value={props.draft.licenseDateOfBirth} onInput={(e) => props.onUpdateDraft({ licenseDateOfBirth: (e.currentTarget as HTMLInputElement).value })} /></label>
+          </div>
+          <div className="form-card">
             <label className="field"><span>{t('txt_license_number')}</span><input className="input" value={props.draft.licenseNumber} onInput={(e) => props.onUpdateDraft({ licenseNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_issuing_country')}</span><input className="input" value={props.draft.licenseIssuingCountry} onInput={(e) => props.onUpdateDraft({ licenseIssuingCountry: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_issuing_state')}</span><input className="input" value={props.draft.licenseIssuingState} onInput={(e) => props.onUpdateDraft({ licenseIssuingState: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -646,13 +636,12 @@ export default function VaultEditor(props: VaultEditorProps) {
             <label className="field"><span>{t('txt_issuing_authority')}</span><input className="input" value={props.draft.licenseIssuingAuthority} onInput={(e) => props.onUpdateDraft({ licenseIssuingAuthority: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_license_class')}</span><input className="input" value={props.draft.licenseClass} onInput={(e) => props.onUpdateDraft({ licenseClass: (e.currentTarget as HTMLInputElement).value })} /></label>
           </div>
-        </div>
+        </>
       )}
 
       {props.draft.type === 8 && (
-        <div className="card">
-          <h4>{t('txt_passport_details')}</h4>
-          <div className="field-grid">
+        <>
+          <div className="form-card">
             <label className="field"><span>{t('txt_surname')}</span><input className="input" value={props.draft.passportSurname} onInput={(e) => props.onUpdateDraft({ passportSurname: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_given_name')}</span><input className="input" value={props.draft.passportGivenName} onInput={(e) => props.onUpdateDraft({ passportGivenName: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_date_of_birth')}</span><input className="input" value={props.draft.passportDateOfBirth} onInput={(e) => props.onUpdateDraft({ passportDateOfBirth: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -660,6 +649,8 @@ export default function VaultEditor(props: VaultEditorProps) {
             <label className="field"><span>{t('txt_birth_place')}</span><input className="input" value={props.draft.passportBirthPlace} onInput={(e) => props.onUpdateDraft({ passportBirthPlace: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_nationality')}</span><input className="input" value={props.draft.passportNationality} onInput={(e) => props.onUpdateDraft({ passportNationality: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_issuing_country')}</span><input className="input" value={props.draft.passportIssuingCountry} onInput={(e) => props.onUpdateDraft({ passportIssuingCountry: (e.currentTarget as HTMLInputElement).value })} /></label>
+          </div>
+          <div className="form-card">
             <label className="field"><span>{t('txt_passport_number')}</span><input className="input" value={props.draft.passportNumber} onInput={(e) => props.onUpdateDraft({ passportNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_passport_type')}</span><input className="input" value={props.draft.passportType} onInput={(e) => props.onUpdateDraft({ passportType: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_national_id_number')}</span><input className="input" value={props.draft.passportNationalIdentificationNumber} onInput={(e) => props.onUpdateDraft({ passportNationalIdentificationNumber: (e.currentTarget as HTMLInputElement).value })} /></label>
@@ -667,60 +658,119 @@ export default function VaultEditor(props: VaultEditorProps) {
             <label className="field"><span>{t('txt_issue_date')}</span><input className="input" value={props.draft.passportIssueDate} onInput={(e) => props.onUpdateDraft({ passportIssueDate: (e.currentTarget as HTMLInputElement).value })} /></label>
             <label className="field"><span>{t('txt_expiration_date')}</span><input className="input" value={props.draft.passportExpirationDate} onInput={(e) => props.onUpdateDraft({ passportExpirationDate: (e.currentTarget as HTMLInputElement).value })} /></label>
           </div>
-        </div>
+        </>
       )}
 
-      <div className="card">
-        <div className="section-head attachment-head">
-          <h4>{t('txt_attachments')}</h4>
-          <button
-            type="button"
-            className="btn btn-secondary small attachment-add-btn"
-            disabled={props.busy}
-            onClick={() => props.attachmentInputRef.current?.click()}
-            title={t('txt_upload_attachments')}
-            aria-label={t('txt_upload_attachments')}
-          >
-            <Plus size={14} className="btn-icon" />
-          </button>
-        </div>
-        {!!props.uploadingAttachmentName && <div className="detail-sub">{uploadLabel}</div>}
-        {!props.isCreating && props.selectedCipher && props.editExistingAttachments.length > 0 && (
-          <div className="attachment-list">
-            {props.editExistingAttachments.map((attachment) => {
-              const attachmentId = String(attachment?.id || '').trim();
-              if (!attachmentId) return null;
-              const removed = !!props.removedAttachmentIds[attachmentId];
-              const fileName = String(attachment.decFileName || attachment.fileName || attachmentId).trim() || attachmentId;
-              return (
-                <div key={`edit-attachment-${attachmentId}`} className={`attachment-row ${removed ? 'is-removed' : ''}`}>
-                  <div className="attachment-main">
-                    <Paperclip size={14} />
-                    <div className="attachment-text">
-                      <strong className="value-ellipsis" title={fileName}>{fileName}</strong>
-                      <span>{formatAttachmentSize(attachment)}</span>
-                    </div>
-                  </div>
-                  <div className="kv-actions">
-                    <button
-                      type="button" title={formatDownloadLabel(attachmentId)} aria-label={formatDownloadLabel(attachmentId)}
-                      className="btn btn-secondary small"
-                      disabled={props.busy || removed || props.downloadingAttachmentKey === `${props.selectedCipher?.id || ''}:${attachmentId}`}
-                      onClick={() => props.onDownloadAttachment(props.selectedCipher as Cipher, attachmentId)}
-                    >
-                      <Download size={14} className="btn-icon" /> {formatDownloadLabel(attachmentId)}
-                    </button>
-                    <button type="button" title={removed ? t('txt_cancel') : t('txt_remove')} aria-label={removed ? t('txt_cancel') : t('txt_remove')} className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>
-                      <X size={14} className="btn-icon" />
-                      {removed ? t('txt_cancel') : t('txt_remove')}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+      {props.draft.type === 2 && notes}
+
+      <div className="modal-label-row">
+        <span>{t('txt_more_fields')}</span>
+        <button type="button" className="modal-link" onClick={() => setEnvDialog('bulk')}>
+          <ListPlus size={13} /> {t('txt_bulk_edit')}
+        </button>
+        <button type="button" className="modal-link" onClick={() => setEnvDialog('import')}>
+          <FileCode2 size={13} /> {t('txt_import_env')}
+        </button>
+      </div>
+      <div className="form-card">
+        {props.draft.customFields.map((field, index) => field.type !== 3 && (
+          <div key={`field-${index}`} className="modal-field-row">
+            <input
+              className="input"
+              aria-label={t('txt_field_label')}
+              placeholder={t('txt_field_label')}
+              value={field.label}
+              onInput={(e) => props.onPatchDraftCustomField(index, { label: (e.currentTarget as HTMLInputElement).value })}
+            />
+            {field.type === 2 ? (
+              <label className="check-line modal-field-check">
+                <input
+                  type="checkbox"
+                  checked={toBooleanFieldValue(field.value)}
+                  onInput={(e) => props.onPatchDraftCustomField(index, { value: (e.currentTarget as HTMLInputElement).checked ? 'true' : 'false' })}
+                />
+                <span>{toBooleanFieldValue(field.value) ? t('txt_checked') : t('txt_unchecked')}</span>
+              </label>
+            ) : field.type === 1 ? (
+              <SecretInput multiline label={field.label || t('txt_field_value')} value={field.value} onInput={(value) => props.onPatchDraftCustomField(index, { value })} />
+            ) : (
+              <textarea
+                className="input modal-multiline"
+                rows={1}
+                aria-label={field.label || t('txt_field_value')}
+                value={field.value}
+                onInput={(e) => props.onPatchDraftCustomField(index, { value: (e.currentTarget as HTMLTextAreaElement).value })}
+              />
+            )}
+            <button
+              type="button"
+              className="explorer-icon-btn"
+              title={t('txt_remove')}
+              aria-label={`${t('txt_remove')} ${field.label}`.trim()}
+              onClick={() => props.onUpdateDraftCustomFields(props.draft.customFields.filter((_, i) => i !== index))}
+            >
+              <X size={15} />
+            </button>
           </div>
-        )}
+        ))}
+        {props.draft.type === 1 && props.draft.loginFido2Credentials.map((credential, index) => {
+          const createdAt = String(credential?.creationDate || '').trim();
+          return (
+            <div key={`login-passkey-${index}`} className="modal-field-row is-static">
+              <span>{t('txt_passkey')}</span>
+              <span>{createdAt ? t('txt_passkey_created_at_value', { value: formatHistoryTime(createdAt) }) : t('txt_passkey')}</span>
+              <button type="button" className="explorer-icon-btn" title={t('txt_remove')} aria-label={`${t('txt_remove')} ${t('txt_passkey')}`} disabled={props.busy} onClick={() => props.onRequestDeleteLoginPasskey(index)}>
+                <X size={15} />
+              </button>
+            </div>
+          );
+        })}
+        {!props.isCreating && props.selectedCipher && props.editExistingAttachments.map((attachment) => {
+          const attachmentId = String(attachment?.id || '').trim();
+          if (!attachmentId) return null;
+          const removed = !!props.removedAttachmentIds[attachmentId];
+          const fileName = String(attachment.decFileName || attachment.fileName || attachmentId).trim() || attachmentId;
+          return (
+            <div key={`edit-attachment-${attachmentId}`} className={`modal-field-row is-static ${removed ? 'is-removed' : ''}`}>
+              <span>{t('txt_attachment')}</span>
+              <span title={fileName}>{[fileName, formatAttachmentSize(attachment)].filter(Boolean).join(', ')}</span>
+              <button
+                type="button"
+                className="explorer-icon-btn"
+                title={formatDownloadLabel(attachmentId)}
+                aria-label={`${formatDownloadLabel(attachmentId)}: ${fileName}`}
+                disabled={props.busy || removed || props.downloadingAttachmentKey === `${props.selectedCipher?.id || ''}:${attachmentId}`}
+                onClick={() => props.onDownloadAttachment(props.selectedCipher as Cipher, attachmentId)}
+              >
+                <Download size={15} />
+              </button>
+              {removed ? (
+                <button type="button" className="modal-link" disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>{t('txt_undo')}</button>
+              ) : (
+                <button type="button" className="explorer-icon-btn" title={t('txt_remove')} aria-label={`${t('txt_remove')} ${fileName}`} disabled={props.busy} onClick={() => props.onToggleExistingAttachmentRemoval(attachmentId)}>
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {props.attachmentQueue.map((file, index) => (
+          <div key={`queued-attachment-${index}-${file.name}`} className="modal-field-row is-static">
+            <span>{t('txt_attachment')}</span>
+            <span title={file.name}>{`${file.name}, ${formatAttachmentSize({ size: file.size })}`}</span>
+            <button type="button" className="explorer-icon-btn" title={t('txt_remove')} aria-label={`${t('txt_remove')} ${file.name}`} disabled={props.busy} onClick={() => props.onRemoveQueuedAttachment(index)}>
+              <X size={15} />
+            </button>
+          </div>
+        ))}
+        {!!props.uploadingAttachmentName && <div className="detail-sub" role="status">{uploadLabel}</div>}
         {!!props.removedAttachmentCount && <div className="detail-sub">{t('txt_marked_for_removal_count', { count: props.removedAttachmentCount })}</div>}
+        <div className="modal-add-row">
+          <button type="button" className="modal-link" onClick={() => addField(0)}><Plus size={14} /> {t('txt_field')}</button>
+          <button type="button" className="modal-link" onClick={() => addField(1)}><Plus size={14} /> {t('txt_hidden_field')}</button>
+          <button type="button" className="modal-link" onClick={() => addField(2)}><Plus size={14} /> {t('txt_checkbox')}</button>
+          <button type="button" className="modal-link" disabled={props.busy} aria-label={t('txt_upload_attachments')} onClick={() => props.attachmentInputRef.current?.click()}><Paperclip size={14} /> {t('txt_file')}</button>
+        </div>
         <input
           ref={props.attachmentInputRef}
           type="file"
@@ -733,132 +783,33 @@ export default function VaultEditor(props: VaultEditorProps) {
             input.value = '';
           }}
         />
-        {!!props.attachmentQueue.length && (
-          <div className="attachment-list">
-            <div className="attachment-queue-title">{t('txt_new_attachments')}</div>
-            {props.attachmentQueue.map((file, index) => (
-              <div key={`queued-attachment-${index}-${file.name}`} className="attachment-row">
-                <div className="attachment-main">
-                  <Upload size={14} />
-                  <div className="attachment-text">
-                    <strong className="value-ellipsis" title={file.name}>{file.name}</strong>
-                    <span>{formatAttachmentSize({ size: file.size })}</span>
-                  </div>
-                </div>
-                <div className="kv-actions">
-                  <button type="button" title={t('txt_remove')} aria-label={t('txt_remove')} className="btn btn-secondary small" disabled={props.busy} onClick={() => props.onRemoveQueuedAttachment(index)}>
-                    <X size={14} className="btn-icon" />
-                    {t('txt_remove')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
-      <div className="card">
-        <h4>{t('txt_additional_options')}</h4>
-        <label className="field">
-          <span>{t('txt_notes')}</span>
-          <textarea className="input textarea" value={props.draft.notes} onInput={(e) => props.onUpdateDraft({ notes: (e.currentTarget as HTMLTextAreaElement).value })} />
+      {props.draft.type !== 2 && notes}
+
+      <div className="form-card">
+        <label className="form-switch">
+          <span>{t('txt_favorite')}</span>
+          <input type="checkbox" checked={props.draft.favorite} onInput={(e) => props.onUpdateDraft({ favorite: (e.currentTarget as HTMLInputElement).checked })} />
         </label>
-        <label className="check-line">
+        <label className="form-switch">
+          <span>{t('txt_master_password_reprompt')}</span>
           <input type="checkbox" checked={props.draft.reprompt} onInput={(e) => props.onUpdateDraft({ reprompt: (e.currentTarget as HTMLInputElement).checked })} />
-          {t('txt_master_password_reprompt')}
         </label>
-        <div className="section-head">
-          <h4>{t('txt_custom_fields')}</h4>
-          <div className="actions">
-            <button type="button" className="btn btn-secondary small" onClick={() => setEnvDialog({ mode: 'bulk', text: envFieldsText(props.draft.customFields) })}>
-              <ListPlus size={14} className="btn-icon" /> {t('txt_bulk_edit')}
-            </button>
-            <button type="button" className="btn btn-secondary small" onClick={() => setEnvDialog({ mode: 'import', text: '' })}>
-              <FileCode2 size={14} className="btn-icon" /> {t('txt_import_env')}
-            </button>
-            <button type="button" className="btn btn-secondary small" onClick={props.onOpenFieldModal}>
-              <Plus size={14} className="btn-icon" /> {t('txt_add_field')}
-            </button>
-          </div>
-        </div>
-        <ConfirmDialog
-          open={envDialog !== null}
-          title={envDialog?.mode === 'bulk' ? t('txt_bulk_edit') : t('txt_import_env')}
-          message={envDialog?.mode === 'bulk' ? t('txt_bulk_edit_fields_help') : t('txt_paste_env_content')}
-          confirmText={envDialog?.mode === 'bulk' ? t('txt_apply') : t('txt_import')}
-          cancelText={t('txt_cancel')}
-          showIcon={false}
-          className="env-dialog"
-          confirmDisabled={bulkResult ? bulkResult.invalid.length > 0 : !envText.trim()}
-          onConfirm={applyEnv}
-          onCancel={() => setEnvDialog(null)}
-        >
-          <EnvEditor
-            label={envDialog?.mode === 'bulk' ? t('txt_bulk_edit') : t('txt_import_env')}
-            placeholder={'API_KEY=...\nDATABASE_URL="postgres://..."'}
-            value={envText}
-            onChange={(text) => setEnvDialog({ mode: envDialog?.mode || 'import', text })}
-            status={envChanges && <EnvChangeSummary changes={envChanges} />}
-          />
-          {!!bulkResult?.invalid.length && (
-            <p className="env-import-error" role="alert">{t('txt_env_line_invalid', { line: bulkResult.invalid[0] })}</p>
-          )}
-        </ConfirmDialog>
-        {props.draft.customFields
-          .map((field, originalIndex) => ({ field, originalIndex }))
-          .filter((entry) => entry.field.type !== 3)
-          .map(({ field, originalIndex }) => (
-            <div key={`field-${originalIndex}`} className="custom-field-card">
-              <label className="field custom-field-label">
-                <span>{t('txt_field_label')}</span>
-                <input className="input" value={field.label} onInput={(e) => props.onPatchDraftCustomField(originalIndex, { label: (e.currentTarget as HTMLInputElement).value })} />
-              </label>
-              <div className="custom-field-body">
-                <div className="custom-field-value">
-                  {field.type === 2 ? (
-                    <label className="check-line cf-check custom-field-check">
-                      <input
-                        type="checkbox"
-                        checked={toBooleanFieldValue(field.value)}
-                        onInput={(e) => props.onPatchDraftCustomField(originalIndex, { value: (e.currentTarget as HTMLInputElement).checked ? 'true' : 'false' })}
-                      />
-                      <span>{toBooleanFieldValue(field.value) ? t('txt_checked') : t('txt_unchecked')}</span>
-                    </label>
-                  ) : (
-                    <textarea
-                      className="input textarea custom-field-textarea"
-                      value={field.value}
-                      onInput={(e) => props.onPatchDraftCustomField(originalIndex, { value: (e.currentTarget as HTMLTextAreaElement).value })}
-                    />
-                  )}
-                </div>
-                <button type="button" className="btn btn-secondary small icon-only custom-field-remove" title={t('txt_remove')} aria-label={t('txt_remove')} onClick={() => props.onUpdateDraftCustomFields(props.draft.customFields.filter((_, i) => i !== originalIndex))}>
-                  <X size={14} className="btn-icon" />
-                </button>
-              </div>
-            </div>
-          ))}
       </div>
-
-      <div className="detail-actions">
-        <div className="actions">
-          <button type="button" className="btn btn-primary" disabled={props.busy} onClick={props.onSave}>
-            <CheckCheck size={14} className="btn-icon" />
-            {t('txt_save')}
-          </button>
-          <button type="button" className="btn btn-secondary" disabled={props.busy} onClick={props.onCancel}>
-            <X size={14} className="btn-icon" />
-            {t('txt_cancel')}
-          </button>
-        </div>
-        {!props.isCreating && props.selectedCipher && (
-          <button type="button" className="btn btn-danger" disabled={props.busy} onClick={props.onDeleteSelected}>
-            <Trash2 size={14} className="btn-icon" />
-            {t('txt_delete')}
-          </button>
-        )}
-      </div>
-      {props.localError && <div className="local-error">{props.localError}</div>}
+      </ModalFrame>
+      {typeMenu && <PopoverMenu {...typeMenu} onClose={() => setTypeMenu(null)} />}
+      {envDialog && (
+        <EnvFieldsDialog
+          mode={envDialog}
+          fields={props.draft.customFields}
+          onApply={(fields) => {
+            props.onUpdateDraftCustomFields(fields);
+            setEnvDialog(null);
+          }}
+          onClose={() => setEnvDialog(null)}
+        />
+      )}
       {totpQrOpen && typeof document !== 'undefined' ? createPortal((
         <div className="dialog-mask totp-scan-mask open" onClick={(event) => event.target === event.currentTarget && setTotpQrOpen(false)}>
           <section className="dialog-card totp-scan-dialog open" role="dialog" aria-modal="true" aria-label={t('txt_scan_totp_qr')}>

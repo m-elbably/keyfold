@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Check } from 'lucide-preact';
+import { Check, CheckCheck, X } from 'lucide-preact';
 import type { Cipher, Folder } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -22,6 +22,8 @@ export interface MenuState {
   x: number;
   y: number;
   entries: MenuEntry[];
+  // The button that toggles this menu, when the menu opens above it.
+  anchor?: HTMLElement;
 }
 
 export function folderPath(folder: Folder): string {
@@ -49,12 +51,14 @@ export function PopoverMenu(props: MenuState & { onClose: () => void }) {
     const { width, height } = node.getBoundingClientRect();
     setPos({
       left: Math.max(8, Math.min(props.x, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(props.y, window.innerHeight - height - 8)),
+      top: Math.max(8, Math.min(props.anchor ? props.y - height : props.y, window.innerHeight - height - 8)),
     });
     node.querySelector<HTMLButtonElement>('button')?.focus();
   }, [props.x, props.y]);
   useEffect(() => {
     const onPointerDown = (event: Event) => {
+      // A press on the toggle is left to its own click, which would otherwise reopen the menu.
+      if (props.anchor?.contains(event.target as Node)) return;
       if (ref.current && !ref.current.contains(event.target as Node)) props.onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -63,6 +67,7 @@ export function PopoverMenu(props: MenuState & { onClose: () => void }) {
         // Close only the menu, not a dialog it was opened from.
         event.stopPropagation();
         props.onClose();
+        props.anchor?.focus();
       }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
@@ -114,6 +119,8 @@ export function CopyIconButton(props: {
   getValue: () => string | Promise<string>;
   className?: string;
   tabIndex?: number;
+  // Say "Copied" next to the check, where there is room for it.
+  showText?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(0);
@@ -140,6 +147,7 @@ export function CopyIconButton(props: {
       }}
     >
       {copied ? <Check size={14} /> : props.icon}
+      {copied && props.showText && <span>{label}</span>}
     </button>
   );
 }
@@ -167,4 +175,27 @@ export function SecretText(props: { value: string }) {
 
 export function mask(value: string): string {
   return '•'.repeat(Math.max(8, Math.min(20, value.length)));
+}
+
+// Takes the place of the filter row while rows are selected. `children` are the actions.
+export function SelectionBar(props: { count: number; onSelectAll: () => void; onClear: () => void; children: ComponentChildren }) {
+  const label = t('txt_selected_count', { count: props.count });
+  return (
+    <div className="selection-bar" role="toolbar" aria-label={label}>
+      <button type="button" className="explorer-icon-btn" title={t('txt_cancel')} aria-label={t('txt_cancel')} onClick={props.onClear}><X size={15} /></button>
+      <span className="selection-bar-count">{label}</span>
+      <button type="button" className="explorer-icon-btn" title={t('txt_select_all')} aria-label={t('txt_select_all')} onClick={props.onSelectAll}><CheckCheck size={15} /></button>
+      {props.children}
+    </div>
+  );
+}
+
+// The icon at the start of a list row; it turns into a check mark when hovered or selected.
+export function RowIcon(props: { className?: string; children: ComponentChildren }) {
+  return (
+    <span className={`list-row-icon ${props.className || ''}`}>
+      {props.children}
+      <span className="list-row-check" aria-hidden="true"><Check size={15} strokeWidth={3} /></span>
+    </span>
+  );
 }

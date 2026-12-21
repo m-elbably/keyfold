@@ -6,6 +6,7 @@ import {
   folderDescendants,
   folderPickerOptions,
   renamedPath,
+  rolledUpCounts,
 } from '../webapp/src/lib/folder-tree';
 import type { Folder } from '../webapp/src/lib/types';
 
@@ -33,4 +34,14 @@ test('renamedPath swaps the prefix', () => {
 test('picker options are sorted and indented by depth', () => {
   const labels = folderPickerOptions([folders[2], folders[0], folders[1]]).map((o) => o.label);
   assert.deepEqual(labels, ['Work', '\u00A0\u00A0\u00A0Dev', '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0API']);
+});
+
+test('a missing middle folder nests under the nearest ancestor', () => {
+  const rows = flattenFolderTree(buildFolderTree([folder('a', 'A'), folder('c', 'A/B/C')]), new Set());
+  assert.deepEqual(rows.map((r) => [r.folder.id, r.depth, r.label]), [['a', 0, 'A'], ['c', 1, 'B/C']]);
+});
+
+test('counts roll up from subfolders', () => {
+  const counts = rolledUpCounts(folders, new Map([['w', 1], ['a', 2], ['w2', 5]]));
+  assert.deepEqual([...counts], [['w', 3], ['d', 2], ['a', 2], ['w2', 5], ['o', 0]]);
 });

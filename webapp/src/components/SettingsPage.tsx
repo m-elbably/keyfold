@@ -7,8 +7,12 @@ import qrcode from 'qrcode-generator';
 import type { AccountPasskeyCredential, Profile, TwoFactorPasskeyCredential, TwoFactorPasskeySettings, YubiKeyOtpSettings } from '@/lib/types';
 import { AVAILABLE_LOCALES, getLocale, setLocale, t, type Locale } from '@/lib/i18n';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { SettingsGroup, SettingsRow, formatSettingsDate } from '@/components/SettingsLayout';
+import { CopyIconButton } from '@/components/vault/explorer-shared';
 
 interface SettingsPageProps {
+  // One part of the page, as picked in the settings sidebar; null shows all of them (phones).
+  section: string | null;
   profile: Profile;
   totpEnabled: boolean;
   yubikeyEnabled: boolean;
@@ -45,10 +49,8 @@ interface SettingsPageProps {
 }
 
 type ThemePreference = 'system' | 'light' | 'dark';
-type SettingsSection = 'appearance' | 'session' | 'masterPassword' | 'twoStep' | 'keys';
 
 type MasterPasswordPromptAction =
-  | 'enableTotp'
   | 'recovery'
   | 'apiKey'
   | 'rotateApiKey'
@@ -112,13 +114,6 @@ function clearLegacyTotpSetupSecrets(): void {
   }
 }
 
-function formatDateTime(value: string | null | undefined): string {
-  if (!value) return t('txt_dash');
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return t('txt_dash');
-  return date.toLocaleString();
-}
-
 export default function SettingsPage(props: SettingsPageProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -172,7 +167,8 @@ export default function SettingsPage(props: SettingsPageProps) {
   const [masterPasswordPromptValue, setMasterPasswordPromptValue] = useState('');
   const [masterPasswordPromptSubmitting, setMasterPasswordPromptSubmitting] = useState(false);
   const [selectedLocale, setSelectedLocale] = useState<Locale>(() => getLocale());
-  const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
+  const [hintDialogOpen, setHintDialogOpen] = useState(false);
 
   useEffect(() => {
     clearLegacyTotpSetupSecrets();
@@ -211,15 +207,6 @@ export default function SettingsPage(props: SettingsPageProps) {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }, [props.profile.email, secret]);
 
-  async function enableTotp(): Promise<void> {
-    if (totpLocked) return;
-    if (!secret.trim() || !token.trim()) {
-      props.onNotify?.('error', t('txt_secret_and_code_are_required'));
-      return;
-    }
-    openMasterPasswordPrompt('enableTotp');
-  }
-
   async function refreshAccountPasskeys(): Promise<void> {
     setAccountPasskeysLoading(true);
     try {
@@ -249,10 +236,7 @@ export default function SettingsPage(props: SettingsPageProps) {
     const masterPassword = masterPasswordPromptValue;
     setMasterPasswordPromptSubmitting(true);
     try {
-      if (masterPasswordPrompt === 'enableTotp') {
-        await props.onEnableTotp(secret, token, masterPassword);
-        setTotpLocked(true);
-      } else if (masterPasswordPrompt === 'recovery') {
+      if (masterPasswordPrompt === 'recovery') {
         const code = await props.onGetRecoveryCode(masterPassword);
         setRecoveryCode(code);
         setRecoveryCodeDialogOpen(true);
@@ -306,9 +290,7 @@ export default function SettingsPage(props: SettingsPageProps) {
   }
 
   const masterPasswordPromptTitle =
-    masterPasswordPrompt === 'enableTotp'
-      ? t('txt_enable_totp')
-      : masterPasswordPrompt === 'recovery'
+    masterPasswordPrompt === 'recovery'
       ? t('txt_view_recovery_code')
       : masterPasswordPrompt === 'rotateApiKey'
         ? t('txt_rotate_api_key')
@@ -538,359 +520,189 @@ export default function SettingsPage(props: SettingsPageProps) {
     }
   }
 
-  const settingsSections: Array<{ id: SettingsSection; label: string }> = [
-    { id: 'appearance', label: t('txt_settings_appearance') },
-    { id: 'session', label: t('txt_session_timeout') },
-    { id: 'masterPassword', label: t('txt_master_password') },
-    { id: 'twoStep', label: t('txt_two_step_login') },
-    { id: 'keys', label: t('txt_keys') },
-  ];
+  function closePasswordDialog(): void {
+    setPasswordDialogOpen(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setNewPassword2('');
+  }
+
+  const shows = (section: string) => props.section === null || props.section === section;
 
   return (
-    <div className="settings-page-categorized">
-      <div className="settings-category-layout">
-        <nav className="settings-category-tabs" aria-label={t('nav_account_settings')}>
-          {settingsSections.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              className={`settings-category-tab ${activeSection === section.id ? 'active' : ''}`}
-              onClick={() => setActiveSection(section.id)}
-            >
-              {section.label}
+    <div className={`settings-account ${props.section ? 'is-section' : ''}`}>
+      {shows('profile') && <>
+      <SettingsGroup title={t('txt_profile')}>
+        <SettingsRow title={t('txt_email')} help={props.profile.email} />
+        <SettingsRow title={t('txt_avatar')}>
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => void setAvatarFromFile(props.profile.email, e.currentTarget.files?.[0])}
+          />
+          {avatar && <button type="button" className="btn btn-secondary small" onClick={() => removeAvatar(props.profile.email)}>{t('txt_remove_avatar')}</button>}
+          <button type="button" className="btn btn-secondary small" onClick={() => avatarInputRef.current?.click()}>{t('txt_change_avatar')}</button>
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={t('txt_signing_in')}>
+        <SettingsRow title={t('txt_master_password')} help={t('txt_master_password_row_help')}>
+          <button type="button" className="btn btn-secondary small" aria-label={t('txt_change_master_password')} onClick={() => setPasswordDialogOpen(true)}>{t('txt_change')}</button>
+        </SettingsRow>
+        <SettingsRow title={t('txt_password_hint')} help={props.profile.masterPasswordHint || t('txt_not_set')}>
+          <button type="button" className="btn btn-secondary small" aria-label={`${t('txt_change')}: ${t('txt_password_hint')}`} onClick={() => setHintDialogOpen(true)}>{t('txt_change')}</button>
+        </SettingsRow>
+        <SettingsRow title={t('txt_account_passkeys')} help={t('txt_account_passkey_login_only_help')}>
+          <button type="button" className="explorer-icon-btn" disabled={accountPasskeysLoading} title={t('txt_refresh')} aria-label={`${t('txt_refresh')}: ${t('txt_account_passkeys')}`} onClick={() => void refreshAccountPasskeys()}>
+            <RefreshCw size={14} className={accountPasskeysLoading ? 'spin' : ''} />
+          </button>
+          <button type="button" className="btn btn-secondary small" disabled={masterPasswordPromptSubmitting} onClick={() => openMasterPasswordPrompt('createPasskey')}>{t('txt_add_two_step_passkey')}</button>
+        </SettingsRow>
+        {accountPasskeys.map((credential) => (
+          <SettingsRow
+            key={credential.id}
+            title={credential.name || t('txt_account_passkey')}
+            help={`${accountPasskeyStatusText(credential)} · ${t('txt_created_value', { value: formatSettingsDate(credential.creationDate) })}`}
+          >
+            {credential.prfStatus === 1 && (
+              <button type="button" className="btn btn-secondary small" disabled={masterPasswordPromptSubmitting} onClick={() => openMasterPasswordPrompt('enablePasskeyDirectUnlock', credential.id)}>{t('txt_enable_passkey_direct_unlock')}</button>
+            )}
+            <button type="button" className="explorer-icon-btn danger" title={t('txt_delete')} aria-label={`${t('txt_delete')}: ${credential.name || t('txt_account_passkey')}`} disabled={masterPasswordPromptSubmitting} onClick={() => openMasterPasswordPrompt('deletePasskey', credential.id)}>
+              <Trash2 size={15} />
             </button>
-          ))}
-        </nav>
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
+      </>}
 
-        <section className="settings-category-panel">
-          {activeSection === 'appearance' && (
-            <div className="settings-section-stack">
-              <section className="settings-submodule">
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => void setAvatarFromFile(props.profile.email, e.currentTarget.files?.[0])}
-                />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button type="button" className="btn btn-secondary small" onClick={() => avatarInputRef.current?.click()}>
-                    {t('txt_change_avatar')}
-                  </button>
-                  {avatar && (
-                    <button type="button" className="btn btn-secondary small" onClick={() => removeAvatar(props.profile.email)}>
-                      {t('txt_remove_avatar')}
-                    </button>
-                  )}
-                </div>
-              </section>
+      {shows('two-step') && <SettingsGroup
+        title={t('txt_two_step_login')}
+        action={(
+          <button type="button" className="explorer-icon-btn" disabled={twoFactorStatusRefreshing} title={t('txt_refresh_status')} aria-label={t('txt_refresh_status')} onClick={() => void refreshTwoFactorStatus()}>
+            <RefreshCw size={14} className={twoFactorStatusRefreshing ? 'spin' : ''} />
+          </button>
+        )}
+      >
+        {([
+          ['manageTotp', t('txt_authenticator_app'), t('txt_authenticator_app_help'), totpLocked],
+          ['managePasskey2fa', t('txt_passkeys'), t('txt_passkey_provider_help'), twoFactorPasskeyEnabled],
+          ['manageYubiKey', t('txt_yubico_otp_security_key'), t('txt_yubico_otp_security_key_help'), yubiKeyEnabled],
+        ] as const).map(([action, title, help, enabled]) => (
+          <SettingsRow key={action} title={title} help={help} enabled={enabled}>
+            <button type="button" className="btn btn-secondary small" aria-label={`${enabled ? t('txt_manage') : t('txt_set_up')}: ${title}`} onClick={() => openMasterPasswordPrompt(action)}>{enabled ? t('txt_manage') : t('txt_set_up')}</button>
+          </SettingsRow>
+        ))}
+        <SettingsRow title={t('txt_recovery_code')} help={t('txt_two_step_recovery_code_warning')}>
+          <button type="button" className="btn btn-secondary small" aria-label={t('txt_view_recovery_code')} onClick={() => openMasterPasswordPrompt('recovery')}>{t('txt_view')}</button>
+        </SettingsRow>
+      </SettingsGroup>}
 
-              <section className="settings-submodule">
-                <label className="field">
-                  <span>{t('txt_theme')}</span>
-                  <select
-                    className="input"
-                    value={props.themePreference}
-                    onInput={(e) => props.onThemePreferenceChange((e.currentTarget as HTMLSelectElement).value as ThemePreference)}
-                  >
-                    <option value="system">{t('txt_use_system_theme')}</option>
-                    <option value="light">{t('txt_light_theme')}</option>
-                    <option value="dark">{t('txt_dark_theme')}</option>
-                  </select>
-                  <div className="field-help">{t('txt_theme_saved_locally')}</div>
-                </label>
-              </section>
+      {shows('browser') && <SettingsGroup title={t('txt_this_browser')}>
+        <SettingsRow title={t('txt_session_timeout')}>
+          <select
+            className="input"
+            aria-label={t('txt_timeout_time')}
+            value={String(props.lockTimeoutMinutes)}
+            onInput={(e) => props.onLockTimeoutChange(Number((e.currentTarget as HTMLSelectElement).value) as 0 | 1 | 5 | 15 | 30)}
+          >
+            {LOCK_TIMEOUT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{t(option.labelKey)}</option>
+            ))}
+          </select>
+          <select
+            className="input"
+            aria-label={t('txt_timeout_action')}
+            value={props.sessionTimeoutAction}
+            onInput={(e) => props.onSessionTimeoutActionChange((e.currentTarget as HTMLSelectElement).value === 'logout' ? 'logout' : 'lock')}
+          >
+            <option value="logout">{t('txt_timeout_action_logout')}</option>
+            <option value="lock">{t('txt_timeout_action_lock')}</option>
+          </select>
+        </SettingsRow>
+        <SettingsRow title={t('txt_theme')}>
+          <select
+            className="input"
+            aria-label={t('txt_theme')}
+            value={props.themePreference}
+            onInput={(e) => props.onThemePreferenceChange((e.currentTarget as HTMLSelectElement).value as ThemePreference)}
+          >
+            <option value="system">{t('txt_use_system_theme')}</option>
+            <option value="light">{t('txt_light_theme')}</option>
+            <option value="dark">{t('txt_dark_theme')}</option>
+          </select>
+        </SettingsRow>
+        <SettingsRow title={t('txt_language')}>
+          <select
+            className="input"
+            aria-label={t('txt_display_language')}
+            value={selectedLocale}
+            onInput={(e) => void changeLocale((e.currentTarget as HTMLSelectElement).value as Locale)}
+          >
+            {AVAILABLE_LOCALES.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </SettingsRow>
+      </SettingsGroup>}
 
-              <section className="settings-submodule">
-                <label className="field">
-                  <span>{t('txt_display_language')}</span>
-                  <select
-                    className="input"
-                    value={selectedLocale}
-                    onInput={(e) => void changeLocale((e.currentTarget as HTMLSelectElement).value as Locale)}
-                  >
-                    {AVAILABLE_LOCALES.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="field-help">{t('txt_display_language_help')}</div>
-                </label>
-              </section>
-            </div>
-          )}
+      {shows('developer') && <SettingsGroup title={t('txt_developer')}>
+        <SettingsRow title={t('txt_server_url')} help={window.location.origin}>
+          <CopyIconButton label={`${t('txt_copy')}: ${t('txt_server_url')}`} icon={<Clipboard size={15} />} getValue={() => window.location.origin} />
+        </SettingsRow>
+        <SettingsRow title={t('txt_api_key')} help={t('txt_api_key_dialog_intro')}>
+          <button type="button" className="btn btn-secondary small" aria-label={t('txt_view_api_key')} onClick={() => openMasterPasswordPrompt('apiKey')}>{t('txt_view')}</button>
+        </SettingsRow>
+        <SettingsRow title={t('txt_rotate_api_key')} help={t('txt_rotate_api_key_help')}>
+          <button type="button" className="btn btn-danger small" aria-label={t('txt_rotate_api_key')} onClick={() => setRotateApiKeyConfirmOpen(true)}>{t('txt_rotate')}</button>
+        </SettingsRow>
+      </SettingsGroup>}
 
-          {activeSection === 'session' && (
-            <div className="settings-section-stack">
-              <section className="settings-submodule">
-                <div className="session-timeout-fields">
-                  <label className="field">
-                    <span>{t('txt_timeout_time')}</span>
-                    <select
-                      className="input"
-                      value={String(props.lockTimeoutMinutes)}
-                      onInput={(e) => props.onLockTimeoutChange(Number((e.currentTarget as HTMLSelectElement).value) as 0 | 1 | 5 | 15 | 30)}
-                    >
-                      {LOCK_TIMEOUT_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {t(option.labelKey)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="field">
-                    <span>{t('txt_timeout_action')}</span>
-                    <select
-                      className="input"
-                      value={props.sessionTimeoutAction}
-                      onInput={(e) => props.onSessionTimeoutActionChange((e.currentTarget as HTMLSelectElement).value === 'logout' ? 'logout' : 'lock')}
-                    >
-                      <option value="logout">{t('txt_timeout_action_logout')}</option>
-                      <option value="lock">{t('txt_timeout_action_lock')}</option>
-                    </select>
-                  </label>
-                </div>
-              </section>
-            </div>
-          )}
-
-          {activeSection === 'masterPassword' && (
-            <div className="settings-section-stack">
-              <section className="settings-submodule">
-                <label className="field">
-                  <span>{t('txt_password_hint_optional')}</span>
-                  <input
-                    className="input"
-                    maxLength={120}
-                    value={passwordHint}
-                    placeholder={t('txt_password_hint_placeholder')}
-                    onInput={(e) => setPasswordHint((e.currentTarget as HTMLInputElement).value)}
-                  />
-                  <div className="field-help">{t('txt_password_hint_register_help')}</div>
-                </label>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => void props.onSavePasswordHint(passwordHint)}
-                >
-                  {t('txt_save')}
-                </button>
-              </section>
-
-              <section className="settings-submodule account-passkeys-module">
-                <div className="settings-module-head">
-                  <h3>{t('txt_account_passkeys')}</h3>
-                  <button
-                    type="button"
-                    className="btn btn-secondary small"
-                    disabled={accountPasskeysLoading}
-                    title={t('txt_refresh')}
-                    aria-label={t('txt_refresh')}
-                    onClick={() => void refreshAccountPasskeys()}
-                  >
-                    <RefreshCw size={14} className="btn-icon" />
-                    {t('txt_refresh')}
-                  </button>
-                </div>
-                <p className="muted-inline settings-field-note">{t('txt_account_passkey_login_only_help')}</p>
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={masterPasswordPromptSubmitting}
-                    onClick={() => openMasterPasswordPrompt('createPasskey')}
-                  >
-                    <KeyRound size={14} className="btn-icon" />
-                    {t('txt_add_account_passkey')}
-                  </button>
-                </div>
-                <div className="account-passkeys-list">
-                  {accountPasskeysLoading ? (
-                    <div className="settings-module-placeholder">
-                      <RefreshCw size={20} />
-                      <span>{t('txt_loading')}</span>
-                    </div>
-                  ) : accountPasskeys.length === 0 ? (
-                    <div className="settings-module-placeholder">
-                      <KeyRound size={20} />
-                      <span>{t('txt_no_account_passkeys')}</span>
-                    </div>
-                  ) : (
-                    accountPasskeys.map((credential) => (
-                      <div key={credential.id} className="account-passkey-row">
-                        <div className="account-passkey-main">
-                          <strong>{credential.name || t('txt_account_passkey')}</strong>
-                          <small>{t('txt_created_value', { value: formatDateTime(credential.creationDate) })}</small>
-                        </div>
-                        <span className={`account-passkey-status account-passkey-status-${credential.prfStatus}`}>
-                          {accountPasskeyStatusText(credential)}
-                        </span>
-                        <div className="actions account-passkey-actions">
-                          {credential.prfStatus === 1 && (
-                            <button
-                              type="button"
-                              className="btn btn-secondary small icon-only" title={t('txt_enable_passkey_direct_unlock')} aria-label={t('txt_enable_passkey_direct_unlock')}
-                              disabled={masterPasswordPromptSubmitting}
-                              onClick={() => openMasterPasswordPrompt('enablePasskeyDirectUnlock', credential.id)}
-                            >
-                              <ShieldCheck size={14} className="btn-icon" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-danger small icon-only" title={t('txt_delete')} aria-label={t('txt_delete')}
-                            disabled={masterPasswordPromptSubmitting}
-                            onClick={() => openMasterPasswordPrompt('deletePasskey', credential.id)}
-                          >
-                            <Trash2 size={14} className="btn-icon" />
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </section>
-              <section className="settings-submodule settings-danger-zone">
-                <h3>{t('txt_change_master_password')}</h3>
-                <label className="field">
-                  <span>{t('txt_current_password')}</span>
-                  <input
-                    className="input"
-                    type="password"
-                    value={currentPassword}
-                    onInput={(e) => setCurrentPassword((e.currentTarget as HTMLInputElement).value)}
-                  />
-                </label>
-                <div className="settings-vertical-fields">
-                  <label className="field">
-                    <span>{t('txt_new_password')}</span>
-                    <input className="input" type="password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
-                  </label>
-                  <label className="field">
-                    <span>{t('txt_confirm_password')}</span>
-                    <input className="input" type="password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
-                  </label>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => void props.onChangePassword(currentPassword, newPassword, newPassword2)}
-                >
-                  <KeyRound size={14} className="btn-icon" />
-                  {t('txt_change_password')}
-                </button>
-              </section>
-
-            </div>
-          )}
-
-          {activeSection === 'twoStep' && (
-            <div className="settings-section-stack">
-              <section className="settings-submodule two-step-recovery-warning">
-                <div className="two-step-warning-head">
-                  <ShieldOff size={16} aria-hidden="true" />
-                  <strong>{t('txt_warning')}</strong>
-                </div>
-                <p>{t('txt_two_step_recovery_code_warning')}</p>
-                <button type="button" className="btn btn-danger" onClick={() => openMasterPasswordPrompt('recovery')}>
-                  {t('txt_view_recovery_code')}
-                </button>
-              </section>
-
-              <section className="settings-submodule two-step-providers-module">
-                <div className="settings-module-head">
-                  <h3>{t('txt_providers')}</h3>
-                  <button
-                    type="button"
-                    className="btn btn-secondary small"
-                    disabled={twoFactorStatusRefreshing}
-                    onClick={() => void refreshTwoFactorStatus()}
-                  >
-                    <RefreshCw size={14} className="btn-icon" />
-                    {t('txt_refresh_status')}
-                  </button>
-                </div>
-                <div className="two-step-provider-list">
-                  <div className="two-step-provider-row">
-                    <div className="two-step-provider-icon">
-                      <ShieldCheck size={28} />
-                    </div>
-                    <div className="two-step-provider-copy">
-                      <div className="two-step-provider-title">
-                        <strong>{t('txt_authenticator_app')}</strong>
-                        {totpLocked && <span className="two-step-enabled-badge">{t('txt_enabled')}</span>}
-                      </div>
-                      <span>{t('txt_authenticator_app_help')}</span>
-                    </div>
-                    <button type="button" className="btn btn-secondary" onClick={() => openMasterPasswordPrompt('manageTotp')}>
-                      {t('txt_manage')}
-                    </button>
-                  </div>
-
-                  <div className="two-step-provider-row">
-                    <div className="two-step-provider-icon">
-                      <KeyRound size={28} />
-                    </div>
-                    <div className="two-step-provider-copy">
-                      <div className="two-step-provider-title">
-                        <strong>{t('txt_passkeys')}</strong>
-                        {twoFactorPasskeyEnabled && <span className="two-step-enabled-badge">{t('txt_enabled')}</span>}
-                      </div>
-                      <span>{t('txt_passkey_provider_help')}</span>
-                    </div>
-                    <button type="button" className="btn btn-secondary" onClick={() => openMasterPasswordPrompt('managePasskey2fa')}>
-                      {t('txt_manage')}
-                    </button>
-                  </div>
-
-                  <div className="two-step-provider-row">
-                    <div className="two-step-provider-icon two-step-provider-yubico">yubico</div>
-                    <div className="two-step-provider-copy">
-                      <div className="two-step-provider-title">
-                        <strong>{t('txt_yubico_otp_security_key')}</strong>
-                        {yubiKeyEnabled && <span className="two-step-enabled-badge">{t('txt_enabled')}</span>}
-                      </div>
-                      <span>{t('txt_yubico_otp_security_key_help')}</span>
-                    </div>
-                    <button type="button" className="btn btn-secondary" onClick={() => openMasterPasswordPrompt('manageYubiKey')}>
-                      {t('txt_manage')}
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </div>
-          )}
-
-          {activeSection === 'keys' && (
-            <div className="settings-section-stack">
-              <section className="settings-submodule sensitive-action">
-                <div>
-                  <h3>{t('txt_api_key')}</h3>
-                  <p className="muted-inline settings-field-note">{t('txt_api_key_dialog_intro')}</p>
-                </div>
-                <div className="actions">
-                  <button type="button" className="btn btn-secondary" onClick={() => openMasterPasswordPrompt('apiKey')}>
-                    <KeyRound size={14} className="btn-icon" />
-                    {t('txt_view_api_key')}
-                  </button>
-                </div>
-              </section>
-              <section className="settings-submodule settings-danger-zone">
-                <h3>{t('txt_rotate_api_key')}</h3>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  onClick={() => setRotateApiKeyConfirmOpen(true)}
-                >
-                  <RefreshCw size={14} className="btn-icon" />
-                  {t('txt_rotate_api_key')}
-                </button>
-              </section>
-            </div>
-          )}
-        </section>
-      </div>
+      <ConfirmDialog
+        open={passwordDialogOpen}
+        title={t('txt_change_master_password')}
+        confirmText={t('txt_change_password')}
+        cancelText={t('txt_cancel')}
+        confirmDisabled={!currentPassword || !newPassword || !newPassword2}
+        onConfirm={() => void props.onChangePassword(currentPassword, newPassword, newPassword2)}
+        onCancel={closePasswordDialog}
+      >
+        <label className="field">
+          <span>{t('txt_current_password')}</span>
+          <input className="input" type="password" autoComplete="current-password" value={currentPassword} onInput={(e) => setCurrentPassword((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <label className="field">
+          <span>{t('txt_new_password')}</span>
+          <input className="input" type="password" autoComplete="new-password" value={newPassword} onInput={(e) => setNewPassword((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+        <label className="field">
+          <span>{t('txt_confirm_password')}</span>
+          <input className="input" type="password" autoComplete="new-password" value={newPassword2} onInput={(e) => setNewPassword2((e.currentTarget as HTMLInputElement).value)} />
+        </label>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={hintDialogOpen}
+        title={t('txt_password_hint')}
+        message={t('txt_password_hint_register_help')}
+        confirmText={t('txt_save')}
+        cancelText={t('txt_cancel')}
+        onConfirm={() => void props.onSavePasswordHint(passwordHint).then(() => setHintDialogOpen(false))}
+        onCancel={() => {
+          setHintDialogOpen(false);
+          setPasswordHint(props.profile.masterPasswordHint || '');
+        }}
+      >
+        <label className="field">
+          <span>{t('txt_password_hint_optional')}</span>
+          <input
+            className="input"
+            maxLength={120}
+            value={passwordHint}
+            placeholder={t('txt_password_hint_placeholder')}
+            onInput={(e) => setPasswordHint((e.currentTarget as HTMLInputElement).value)}
+          />
+        </label>
+      </ConfirmDialog>
       <ConfirmDialog
         open={masterPasswordPrompt !== null}
         title={masterPasswordPromptTitle}

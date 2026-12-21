@@ -974,6 +974,19 @@ export async function handleListCipherVersions(request: Request, env: Env, userI
   });
 }
 
+// Password history is a log, not content: restoring keeps the current one and adds the
+// password being replaced. The server cannot compare encrypted passwords, but every client
+// stamps passwordRevisionDate when the password changes.
+function passwordHistoryAfterRestore(version: Cipher, current: Cipher): PasswordHistory[] | null {
+  // Entries are encrypted with the item key, so they cannot move to a copy under another key.
+  if ((version.key || null) !== (current.key || null)) return version.passwordHistory ?? null;
+  const history = current.passwordHistory ?? [];
+  const replaced = current.login?.password;
+  const changed = (version.login?.passwordRevisionDate ?? null) !== (current.login?.passwordRevisionDate ?? null);
+  if (!replaced || !changed) return history.length ? history : null;
+  return [{ password: replaced, lastUsedDate: new Date().toISOString() }, ...history].slice(0, 5);
+}
+
 // POST /api/ciphers/:id/versions/:versionId/restore
 // Copies the old encrypted content back; the client never re-encrypts. Folder, favorite,
 // archive and trash state stay as they are now, and the replaced copy becomes a version.
@@ -999,6 +1012,7 @@ export async function handleRestoreCipherVersion(
 
   const restored: Cipher = {
     ...version.cipher,
+    passwordHistory: passwordHistoryAfterRestore(version.cipher, current),
     id: current.id,
     userId: current.userId,
     folderId: current.folderId,

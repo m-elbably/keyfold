@@ -71,6 +71,87 @@ export function diffCipherFields(older: CipherFieldValue[], newer: CipherFieldVa
   return changes;
 }
 
+export interface HistoryState {
+  // The version id, or '' for the item as it is now.
+  id: string;
+  savedAt: string | null | undefined;
+  fields: CipherFieldValue[];
+}
+
+// An item's kept states, newest first, each with what its save changed from the state
+// before it; the oldest has nothing to compare with. Saves that changed no field (a move,
+// a favorite) are folded into the state they left as it was.
+export function itemHistoryStates<T extends HistoryState>(states: T[]): Array<T & { changes: CipherFieldChange[] | null }> {
+  const kept: T[] = [];
+  for (const state of states) {
+    const newer = kept[kept.length - 1];
+    if (newer && !diffCipherFields(state.fields, newer.fields).length) {
+      // The current item always stays; otherwise keep the time the content was first saved.
+      if (kept.length > 1) kept[kept.length - 1] = state;
+      continue;
+    }
+    kept.push(state);
+  }
+  return kept.map((state, index) => ({
+    ...state,
+    changes: kept[index + 1] ? diffCipherFields(kept[index + 1].fields, state.fields) : null,
+  }));
+}
+
+export interface DiffLine {
+  kind: 'same' | 'removed' | 'added' | 'gap';
+  text: string;
+}
+
+// Line by line difference of two values, keeping two unchanged lines around each change.
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before ? before.split('\n') : [];
+  const b = after ? after.split('\n') : [];
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head += 1;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
+  const left = a.slice(head, a.length - tail);
+  const right = b.slice(head, b.length - tail);
+
+  const lines: DiffLine[] = a.slice(0, head).map((text) => ({ kind: 'same', text }));
+  // ponytail: plain LCS table; past 1M cells the changed block is shown as replaced whole.
+  if (left.length * right.length > 1_000_000) {
+    lines.push(...left.map((text): DiffLine => ({ kind: 'removed', text })), ...right.map((text): DiffLine => ({ kind: 'added', text })));
+  } else {
+    const lengths = Array.from({ length: left.length + 1 }, () => new Uint32Array(right.length + 1));
+    for (let i = left.length - 1; i >= 0; i -= 1) {
+      for (let j = right.length - 1; j >= 0; j -= 1) {
+        lengths[i][j] = left[i] === right[j] ? lengths[i + 1][j + 1] + 1 : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+      }
+    }
+    let i = 0;
+    let j = 0;
+    while (i < left.length || j < right.length) {
+      if (i < left.length && j < right.length && left[i] === right[j]) {
+        lines.push({ kind: 'same', text: left[i] });
+        i += 1;
+        j += 1;
+      } else if (i < left.length && (j === right.length || lengths[i + 1][j] >= lengths[i][j + 1])) {
+        lines.push({ kind: 'removed', text: left[i] });
+        i += 1;
+      } else {
+        lines.push({ kind: 'added', text: right[j] });
+        j += 1;
+      }
+    }
+  }
+  lines.push(...a.slice(a.length - tail).map((text): DiffLine => ({ kind: 'same', text })));
+
+  const near = (index: number) => lines.slice(Math.max(0, index - 2), index + 3).some((line) => line.kind !== 'same');
+  const out: DiffLine[] = [];
+  lines.forEach((line, index) => {
+    if (near(index)) out.push(line);
+    else if (out[out.length - 1]?.kind !== 'gap') out.push({ kind: 'gap', text: '' });
+  });
+  return out;
+}
+
 export type CompareStatus = 'same' | 'differs' | 'missing';
 
 export interface CompareRow {
@@ -151,7 +232,8 @@ export function environmentSiblings<T extends Cipher>(
     .map((item) => ({ item, path: pathById.get(item.folderId!) }))
     .filter((entry): entry is { item: T; path: string } => !!entry.path && parentAndLeaf(entry.path)[0] === parent)
     .sort((a, b) => envRank(a.path) - envRank(b.path) || a.path.localeCompare(b.path, undefined, { numeric: true }) || a.item.id.localeCompare(b.item.id));
-  if (matches.length < 2) return [];
+  // Copies inside one folder are duplicates, not environments.
+  if (new Set(matches.map(({ item }) => item.folderId)).size < 2) return [];
   return matches.map(({ item, path }) => ({ cipher: item, label: parentAndLeaf(path)[1] }));
 }
 

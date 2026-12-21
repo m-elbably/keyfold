@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { ArrowDownAZ, Copy, Eye, EyeOff, Hash } from 'lucide-preact';
-import { duplicateKeys, scanDotenv, toDotenv, type EnvChanges, type EnvLineKind } from '@/lib/dotenv';
+import { duplicateKeys, scanDotenv, toDotenv, type EnvLineKind } from '@/lib/dotenv';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 
@@ -10,8 +10,8 @@ interface EnvEditorProps {
   label: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  /** Shown at the end of the status bar, e.g. what applying would change. */
-  status?: ComponentChildren;
+  /** Buttons shown first in the toolbar. */
+  tools?: ComponentChildren;
 }
 
 const PARTS = /^(\s*)(export\s+)?([^\s=]+)(\s*=\s*)(.*)$/;
@@ -38,19 +38,6 @@ function Line(props: { text: string; kind: EnvLineKind; duplicate: boolean; mask
       <span className="tok-punct">{eq}</span>
       <span className={quoted ? 'tok-string' : 'tok-value'}>{masked ? mask(value) : value}</span>
       {hash >= 0 && <span className="tok-comment">{rest.slice(hash)}</span>}
-    </>
-  );
-}
-
-// Counts of what applying would do; hovering a count lists its keys. Removals are the risky part.
-export function EnvChangeSummary({ changes }: { changes: EnvChanges }) {
-  const { added, changed, removed } = changes;
-  if (!added.length && !changed.length && !removed.length) return <span>{t('txt_env_no_changes')}</span>;
-  return (
-    <>
-      {added.length > 0 && <span className="env-change added" title={added.join('\n')}>{t('txt_env_added', { count: added.length })}</span>}
-      {changed.length > 0 && <span className="env-change changed" title={changed.join('\n')}>{t('txt_env_changed', { count: changed.length })}</span>}
-      {removed.length > 0 && <span className="env-change removed" title={removed.join('\n')}>{t('txt_env_removed', { count: removed.length })}</span>}
     </>
   );
 }
@@ -135,18 +122,19 @@ export default function EnvEditor(props: EnvEditorProps) {
   return (
     <div className="env-editor">
       <div className="env-editor-toolbar">
-        <button type="button" className="btn btn-secondary small" onClick={sortKeys} disabled={hasInvalid || scan.pairs.length < 2}>
-          <ArrowDownAZ size={14} className="btn-icon" /> {t('txt_env_sort')}
+        {props.tools}
+        <button type="button" className="env-tool" onClick={sortKeys} disabled={hasInvalid || scan.pairs.length < 2}>
+          <ArrowDownAZ size={14} /> {t('txt_env_sort')}
         </button>
-        <button type="button" className="btn btn-secondary small" onClick={toggleComment} title="Ctrl+/">
-          <Hash size={14} className="btn-icon" /> {t('txt_env_toggle_comment')}
+        <button type="button" className="env-tool" onClick={toggleComment} title="Ctrl+/">
+          <Hash size={14} /> {t('txt_env_toggle_comment')}
         </button>
-        <button type="button" className="btn btn-secondary small" onClick={() => setMasked(!masked)} aria-pressed={masked}>
-          {masked ? <Eye size={14} className="btn-icon" /> : <EyeOff size={14} className="btn-icon" />}
-          {' '}{masked ? t('txt_env_show_values') : t('txt_env_hide_values')}
+        <button type="button" className="env-tool" onClick={() => setMasked(!masked)} aria-pressed={masked}>
+          {masked ? <Eye size={14} /> : <EyeOff size={14} />}
+          {masked ? t('txt_env_show_values') : t('txt_env_hide_values')}
         </button>
-        <button type="button" className="btn btn-secondary small" onClick={() => void copyTextToClipboard(props.value)}>
-          <Copy size={14} className="btn-icon" /> {t('txt_copy')}
+        <button type="button" className="env-tool" onClick={() => void copyTextToClipboard(props.value)}>
+          <Copy size={14} /> {t('txt_copy')}
         </button>
       </div>
       <div className="env-editor-body">
@@ -190,7 +178,6 @@ export default function EnvEditor(props: EnvEditorProps) {
       <div className="env-editor-status">
         <span>{t('txt_env_cursor', { line: cursor.line, col: cursor.col })}</span>
         <span className="env-editor-hint">{t('txt_env_shortcuts')}</span>
-        {props.status && <span className="env-editor-status-end">{props.status}</span>}
       </div>
       {dupes.size > 0 && (
         <p className="env-editor-warning" role="status">{t('txt_env_duplicate_keys', { keys: [...dupes].join(', ') })}</p>

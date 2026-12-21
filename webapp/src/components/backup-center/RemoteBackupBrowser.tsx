@@ -1,6 +1,9 @@
-import { Download, FileArchive, FolderOpen, FolderUp, RefreshCw, RotateCcw, Trash2 } from 'lucide-preact';
+import { useState } from 'preact/hooks';
+import { ChevronLeft, ChevronRight, Download, FileArchive, Folder, FolderUp, MoreHorizontal, RotateCcw, Trash2 } from 'lucide-preact';
+import { RefreshButton, SettingsEmpty, SettingsGroup, SettingsLinkRow, SettingsRow, formatSettingsDate } from '@/components/SettingsLayout';
+import { PopoverMenu, anchoredMenu, type MenuState } from '@/components/vault/explorer-shared';
 import type { RemoteBackupBrowserResponse } from '@/lib/api/backup';
-import { formatBytes, formatDateTime, isZipCandidate } from '@/lib/backup-center';
+import { formatBytes, isZipCandidate } from '@/lib/backup-center';
 import { t } from '@/lib/i18n';
 
 interface RemoteBackupBrowserProps {
@@ -25,148 +28,85 @@ interface RemoteBackupBrowserProps {
 }
 
 export function RemoteBackupBrowser(props: RemoteBackupBrowserProps) {
-  const getDownloadLabel = (path: string) => {
-    if (props.downloadingRemotePath !== path) return t('txt_backup_remote_download');
-    return props.downloadingRemotePercent == null
-      ? t('txt_downloading')
-      : t('txt_downloading_percent', { percent: props.downloadingRemotePercent });
-  };
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const { remoteBrowser } = props;
+  const locked = props.loadingRemoteBrowser || props.disableWhileBusy;
 
-  const renderRefreshPrompt = () => (
-    <div className="backup-browser-empty">
-      <span className="backup-browser-refresh-prompt">
-        <span>{t('txt_backup_remote_cached_empty_prefix')}</span>
-        <button type="button" className="btn btn-secondary small" disabled={!props.canBrowse || props.loadingRemoteBrowser || props.disableWhileBusy} onClick={props.onRefresh}>
-          {t('txt_backup_remote_refresh')}
-        </button>
-        <span>{t('txt_backup_remote_cached_empty_suffix')}</span>
-      </span>
-    </div>
-  );
+  const busyLabel = (path: string): string => {
+    if (props.restoringRemotePath === path) return t('txt_backup_restoring');
+    if (props.deletingRemotePath === path) return t('txt_backup_remote_deleting');
+    if (props.downloadingRemotePath !== path) return '';
+    return props.downloadingRemotePercent == null ? t('txt_downloading') : t('txt_downloading_percent', { percent: props.downloadingRemotePercent });
+  };
+  const details = (item: RemoteBackupBrowserResponse['items'][number]) => [
+    item.modifiedAt ? formatSettingsDate(item.modifiedAt) : t('txt_backup_remote_unknown_time'),
+    !item.isDirectory && formatBytes(item.size),
+  ].filter(Boolean).join(' · ');
+
+  const message = !props.destinationIsSaved ? t('txt_backup_remote_save_first')
+    : props.loadingRemoteBrowser ? t('txt_backup_remote_loading')
+    : remoteBrowser && !remoteBrowser.items.length ? t('txt_backup_remote_empty')
+    : '';
 
   return (
-    <>
-      <div className="backup-divider" />
-
-      <div className="section-head">
-        <h3>{t('txt_backup_remote_title')}</h3>
-      </div>
-
-      {!props.destinationIsSaved ? (
-        <div className="backup-browser-empty">{t('txt_backup_remote_save_first')}</div>
-      ) : props.loadingRemoteBrowser && !props.remoteBrowser ? (
-        <div className="backup-browser-empty">{t('txt_backup_remote_loading')}</div>
-      ) : !props.remoteBrowser ? (
-        renderRefreshPrompt()
-      ) : (
-        <>
-          <div className="backup-browser-path">
-            <strong>{t('txt_backup_remote_current_path')}</strong>
-            <span>{props.remoteBrowser.currentPath ? `/${props.remoteBrowser.currentPath}` : '/'}</span>
-          </div>
-
-          <div className="backup-browser-nav">
-            <div className="actions backup-browser-nav-left">
-              <button type="button" className="btn btn-secondary small" disabled={props.loadingRemoteBrowser || props.disableWhileBusy} onClick={() => props.onShowPath('')}>
-                <FolderOpen size={14} className="btn-icon" />
-                {t('txt_backup_remote_root')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary small"
-                disabled={props.loadingRemoteBrowser || props.disableWhileBusy || props.remoteBrowser.parentPath === null}
-                onClick={() => props.onShowPath(props.remoteBrowser?.parentPath || '')}
-              >
-                <FolderUp size={14} className="btn-icon" />
-                {t('txt_backup_remote_up')}
-              </button>
-            </div>
-            {props.canBrowse ? (
-              <button type="button" className="btn btn-secondary small" disabled={props.loadingRemoteBrowser || props.disableWhileBusy} onClick={props.onRefresh}>
-                <RefreshCw size={14} className="btn-icon" />
-                {t('txt_backup_remote_refresh')}
-              </button>
-            ) : null}
-          </div>
-
-          {props.loadingRemoteBrowser ? (
-            <div className="backup-browser-empty">{t('txt_backup_remote_loading')}</div>
-          ) : props.remoteBrowser.items.length ? (
-            <>
-              <div className="backup-browser-list">
-                <div className="backup-browser-head" aria-hidden="true">
-                  <span>{t('txt_name')}</span>
-                  <span>{t('txt_backup_remote_modified')}</span>
-                  <span>{t('txt_backup_remote_size')}</span>
-                  <span>{t('txt_actions')}</span>
-                </div>
-                {props.visibleItems.map((item) => (
-                  <div key={`${item.isDirectory ? 'd' : 'f'}:${item.path}`} className="backup-browser-row">
-                    <button
-                      type="button"
-                      className={`backup-browser-entry ${item.isDirectory ? 'dir' : 'file'}`}
-                      onClick={() => {
-                        if (item.isDirectory) props.onShowPath(item.path);
-                      }}
-                    >
-                      {item.isDirectory ? <FolderOpen size={16} className="btn-icon" /> : <FileArchive size={16} className="btn-icon" />}
-                      <span className="backup-browser-name">{item.name}</span>
-                    </button>
-                    <span className="backup-browser-meta backup-browser-modified">
-                      {item.modifiedAt ? formatDateTime(item.modifiedAt) : t('txt_backup_remote_unknown_time')}
-                    </span>
-                    <span className="backup-browser-meta backup-browser-size">
-                      {item.isDirectory ? t('txt_backup_remote_folder') : formatBytes(item.size)}
-                    </span>
-                    <div className="actions backup-browser-actions">
-                      {item.isDirectory ? (
-                        <button type="button" className="btn btn-secondary small icon-only" title={t('txt_backup_remote_open')} aria-label={t('txt_backup_remote_open')} onClick={() => props.onShowPath(item.path)}>
-                          <FolderOpen size={14} className="btn-icon" />
-                        </button>
-                      ) : isZipCandidate(item) ? (
-                        <>
-                          <button
-                            type="button"
-                            className={`btn btn-secondary small ${props.downloadingRemotePath === item.path ? '' : 'icon-only'}`}
-                            title={getDownloadLabel(item.path)}
-                            aria-label={getDownloadLabel(item.path)}
-                            disabled={props.disableWhileBusy || props.downloadingRemotePath === item.path}
-                            onClick={() => props.onDownload(item.path)}
-                          >
-                            <Download size={14} className="btn-icon" />
-                            {getDownloadLabel(item.path)}
-                          </button>
-                          <button type="button" className="btn btn-primary small icon-only" title={props.restoringRemotePath === item.path ? t('txt_backup_restoring') : t('txt_backup_remote_restore')} aria-label={props.restoringRemotePath === item.path ? t('txt_backup_restoring') : t('txt_backup_remote_restore')} disabled={props.disableWhileBusy || props.restoringRemotePath === item.path} onClick={() => props.onRestore(item.path)}>
-                            <RotateCcw size={14} className="btn-icon" />
-                          </button>
-                          <button type="button" className="btn btn-danger small icon-only" title={props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')} aria-label={props.deletingRemotePath === item.path ? t('txt_backup_remote_deleting') : t('txt_delete')} disabled={props.disableWhileBusy || props.deletingRemotePath === item.path} onClick={() => props.onPromptDelete(item.path)}>
-                            <Trash2 size={14} className="btn-icon" />
-                          </button>
-                        </>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {props.totalPages > 1 ? (
-                <div className="backup-browser-pagination">
-                  <button type="button" className="btn btn-secondary small" disabled={props.currentPage <= 1} onClick={() => props.onChangePage(props.currentPage - 1)}>
-                    {t('txt_prev')}
-                  </button>
-                  <span className="backup-browser-page-indicator">
-                    {props.currentPage} / {props.totalPages}
-                  </span>
-                  <button type="button" className="btn btn-secondary small" disabled={props.currentPage >= props.totalPages} onClick={() => props.onChangePage(props.currentPage + 1)}>
-                    {t('txt_next')}
-                  </button>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="backup-browser-empty">{t('txt_backup_remote_empty')}</div>
-          )}
-        </>
+    <SettingsGroup
+      title={t('txt_backup_remote_title')}
+      help={remoteBrowser?.currentPath ? `/${remoteBrowser.currentPath}` : undefined}
+      action={props.destinationIsSaved && <RefreshButton label={t('txt_backup_remote_refresh')} busy={props.loadingRemoteBrowser} disabled={!props.canBrowse || props.disableWhileBusy} onClick={props.onRefresh} />}
+    >
+      {props.destinationIsSaved && remoteBrowser && remoteBrowser.parentPath !== null && (
+        <SettingsLinkRow
+          lead={<span className="settings-icon" aria-hidden="true"><FolderUp size={17} /></span>}
+          title={t('txt_backup_remote_up')}
+          onClick={() => { if (!locked) props.onShowPath(remoteBrowser.parentPath || ''); }}
+        />
       )}
-    </>
+      {message ? <SettingsEmpty>{message}</SettingsEmpty> : !remoteBrowser ? (
+        <SettingsEmpty>
+          <button type="button" className="btn btn-secondary small" disabled={!props.canBrowse || locked} onClick={props.onRefresh}>{t('txt_backup_remote_show')}</button>
+        </SettingsEmpty>
+      ) : props.visibleItems.map((item) => item.isDirectory ? (
+        <SettingsLinkRow
+          key={item.path}
+          lead={<span className="settings-icon" aria-hidden="true"><Folder size={17} /></span>}
+          title={item.name}
+          help={details(item)}
+          onClick={() => props.onShowPath(item.path)}
+        />
+      ) : (
+        <SettingsRow
+          key={item.path}
+          lead={<span className="settings-icon" aria-hidden="true"><FileArchive size={17} /></span>}
+          title={item.name}
+          help={busyLabel(item.path) || details(item)}
+        >
+          {isZipCandidate(item) && (
+            <button
+              type="button"
+              className="explorer-icon-btn"
+              aria-haspopup="menu"
+              title={t('txt_more_actions')}
+              aria-label={`${t('txt_more_actions')}: ${item.name}`}
+              disabled={props.disableWhileBusy || !!busyLabel(item.path)}
+              onClick={(event) => setMenu(anchoredMenu(event, [
+                { label: t('txt_backup_remote_download'), icon: <Download size={14} />, group: 'use', onSelect: () => props.onDownload(item.path) },
+                { label: t('txt_backup_remote_restore'), icon: <RotateCcw size={14} />, group: 'use', onSelect: () => props.onRestore(item.path) },
+                { label: t('txt_delete'), icon: <Trash2 size={14} />, group: 'delete', danger: true, onSelect: () => props.onPromptDelete(item.path) },
+              ]))}
+            >
+              <MoreHorizontal size={16} />
+            </button>
+          )}
+        </SettingsRow>
+      ))}
+      {!message && remoteBrowser && props.totalPages > 1 && (
+        <div className="settings-pager">
+          <button type="button" className="explorer-icon-btn" disabled={props.currentPage <= 1} title={t('txt_prev')} aria-label={t('txt_prev')} onClick={() => props.onChangePage(props.currentPage - 1)}><ChevronLeft size={16} /></button>
+          <span>{props.currentPage} / {props.totalPages}</span>
+          <button type="button" className="explorer-icon-btn" disabled={props.currentPage >= props.totalPages} title={t('txt_next')} aria-label={t('txt_next')} onClick={() => props.onChangePage(props.currentPage + 1)}><ChevronRight size={16} /></button>
+        </div>
+      )}
+      {menu && <PopoverMenu {...menu} onClose={() => setMenu(null)} />}
+    </SettingsGroup>
   );
 }

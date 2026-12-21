@@ -1,22 +1,22 @@
 import type { ComponentChildren } from 'preact';
 import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { AlertTriangle, Archive, Check, ChevronRight, Clipboard, Columns3, Layers, Download, Eye, EyeOff, ExternalLink, FileCode2, Folder, Lock, Paperclip, Pencil, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Square, Trash2, X } from 'lucide-preact';
+import { AlertTriangle, Archive, Check, ChevronRight, Clipboard, Columns3, Layers, Download, Eye, EyeOff, ExternalLink, FileCode2, Lock, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, ShieldAlert, Square, Star, Trash2, X } from 'lucide-preact';
 import { useDialogLifecycle } from '@/components/ConfirmDialog';
 import { looksLikeCipherString } from '@/lib/app-support';
 import type { TotpCodeResult } from '@/lib/crypto';
 import { checkPasswordLeaked, type PasswordBreachResult } from '@/lib/password-security';
 import type { Cipher } from '@/lib/types';
 import { t } from '@/lib/i18n';
-import { toDotenv } from '@/lib/dotenv';
 import { passwordStrengthLevel } from '@/lib/password-strength';
-import { CopyIconButton, SecretText, mask } from '@/components/vault/explorer-shared';
+import { anchoredMenu, CopyIconButton, PopoverMenu, SecretText, mask, type MenuEntry, type MenuState } from '@/components/vault/explorer-shared';
+import Field from '@/components/vault/DetailField';
 import ItemHistoryDialog from '@/components/vault/ItemHistoryDialog';
 import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import {
   CardBrandIcon,
-  TOTP_RING_CIRCUMFERENCE,
   VaultListIcon,
+  cipherDotenv,
   copyToClipboard,
   displayCardBrand,
   formatAttachmentSize,
@@ -56,12 +56,9 @@ interface VaultDetailViewProps {
   onRestoreVersion: (cipher: Cipher, versionId: string) => Promise<void>;
   environments: Array<{ id: string; label: string }>;
   onOpenEnvironment: (cipherId: string) => void;
+  onOpenEnvironments: () => void;
   onCompareEnvironments: () => void;
-}
-
-function totpProgress(live: TotpCodeResult | null): number {
-  const period = Math.max(1, live?.period || 30);
-  return live ? Math.max(0, Math.min(period, live.remain)) / period : 0;
+  onToggleFavorite: (cipher: Cipher) => void;
 }
 
 function PasswordHistoryDialog(props: {
@@ -70,6 +67,9 @@ function PasswordHistoryDialog(props: {
   onClose: () => void;
 }) {
   useDialogLifecycle(props.open, props.onClose);
+
+  const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  useEffect(() => setRevealed({}), [props.open]);
 
   if (!props.open || typeof document === 'undefined') return null;
   return createPortal(
@@ -81,87 +81,35 @@ function PasswordHistoryDialog(props: {
             <X size={18} />
           </button>
         </div>
-        <div className="password-history-list">
+        <p className="password-history-help">{t('txt_password_history_help')}</p>
+        <ol className="password-history-list">
           {props.entries.map((entry, index) => (
-            <div key={`password-history-${index}-${entry.lastUsedDate || 'none'}`} className="password-history-item">
-              <div className="password-history-copy">
-                <button type="button" className="btn btn-secondary small password-history-copy-btn" onClick={() => copyToClipboard(entry.password)}>
-                  <Clipboard size={16} />
-                </button>
-              </div>
-              <div className="password-history-value">{entry.password}</div>
-              <div className="password-history-time">{formatHistoryTime(entry.lastUsedDate)}</div>
-            </div>
+            <li key={index}>
+              <span className="password-history-value">
+                {revealed[index] ? <SecretText value={entry.password} /> : <span className="secret-text">{mask(entry.password)}</span>}
+                <small>{t('txt_password_replaced_value', { value: formatHistoryTime(entry.lastUsedDate) })}</small>
+              </span>
+              <button
+                type="button"
+                className="copy-icon-btn"
+                title={revealed[index] ? t('txt_hide') : t('txt_reveal')}
+                aria-label={revealed[index] ? t('txt_hide') : t('txt_reveal')}
+                onClick={() => setRevealed((current) => ({ ...current, [index]: !current[index] }))}
+              >
+                {revealed[index] ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+              <CopyIconButton label={t('txt_copy')} icon={<Clipboard size={15} />} getValue={() => entry.password} />
+            </li>
           ))}
-        </div>
-        <button type="button" className="btn btn-primary dialog-btn" onClick={props.onClose}>
-          {t('txt_close')}
-        </button>
+        </ol>
       </section>
     </div>,
     document.body
   );
 }
 
-interface FieldProps {
-  label: string;
-  value?: string;
-  // Shown instead of the value; the value is still what gets copied.
-  display?: ComponentChildren;
-  secret?: boolean;
-  revealed?: boolean;
-  onToggleReveal?: () => void;
-  mono?: boolean;
-  multiline?: boolean;
-  copy?: false | (() => string | Promise<string>);
-  actions?: ComponentChildren;
-  children?: ComponentChildren;
-}
-
-// One label/value row of the detail pane, with reveal and copy controls. Empty values render nothing.
-function Field(props: FieldProps) {
-  const value = props.value || '';
-  if (!props.display && !value.trim()) return null;
-  const revealLabel = props.revealed ? t('txt_hide') : t('txt_reveal');
-  let shown: ComponentChildren = props.display ?? value;
-  if (!props.display && props.secret) shown = props.revealed ? <SecretText value={value} /> : <span className="secret-mask">{mask(value)}</span>;
-  return (
-    <div className="detail-field">
-      <div className="detail-field-main">
-        <span className="detail-field-label">{props.label}</span>
-        <div
-          className={`detail-field-value ${props.mono || props.secret ? 'mono' : ''} ${props.multiline ? 'multiline' : ''}`}
-          title={props.secret && !props.revealed ? undefined : value}
-        >
-          {shown}
-        </div>
-        {props.children}
-      </div>
-      <div className="detail-field-actions">
-        {props.actions}
-        {props.secret && props.onToggleReveal && (
-          <button type="button" className="copy-icon-btn" title={revealLabel} aria-label={revealLabel} onClick={props.onToggleReveal}>
-            {props.revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
-        )}
-        {props.copy !== false && (
-          <CopyIconButton label={t('txt_copy')} icon={<Clipboard size={14} />} getValue={props.copy || (() => value)} />
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Section(props: { title: string; action?: ComponentChildren; children: ComponentChildren }) {
-  return (
-    <section className="detail-section">
-      <div className="detail-section-head">
-        <h3 className="detail-section-title">{props.title}</h3>
-        {props.action}
-      </div>
-      {props.children}
-    </section>
-  );
+function Section(props: { title: string; children: ComponentChildren }) {
+  return <section className="detail-card" aria-label={props.title}>{props.children}</section>;
 }
 
 const STRENGTH_KEYS = ['txt_password_strength_weak', 'txt_password_strength_fair', 'txt_password_strength_good', 'txt_password_strength_strong'];
@@ -172,6 +120,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
   const [passwordHistoryOpen, setPasswordHistoryOpen] = useState(false);
   const [itemHistoryOpen, setItemHistoryOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const [breachResult, setBreachResult] = useState<PasswordBreachResult | null>(null);
   const [checkingBreach, setCheckingBreach] = useState(false);
   const breachControllerRef = useRef<AbortController | null>(null);
@@ -248,6 +197,29 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
   const fields = (cipher.fields || []).filter((field) => parseFieldType(field.type) !== 3);
   const uris = (cipher.login?.uris || []).map((uri) => uri.decUri || uri.uri || '').filter((value) => value.trim());
 
+  const menuEntries: MenuEntry[] = [];
+  if (!locked && password) {
+    menuEntries.push({ label: t('txt_check_password_breach'), icon: <ShieldCheck size={15} />, group: 'use', onSelect: () => void checkBreach() });
+  }
+  if (!locked && fields.length) {
+    menuEntries.push({ label: t('txt_copy_as_env'), icon: <FileCode2 size={15} />, group: 'use', onSelect: () => copyToClipboard(cipherDotenv(cipher)) });
+  }
+  if (!locked && props.environments.length > 1) {
+    menuEntries.push({ label: t('txt_compare'), icon: <Columns3 size={15} />, group: 'use', onSelect: props.onCompareEnvironments });
+  }
+  if (!isDeleted) {
+    menuEntries.push(isArchived
+      ? { label: t('txt_unarchive'), icon: <RotateCcw size={15} />, group: 'organize', onSelect: () => void props.onUnarchive(cipher) }
+      : { label: t('txt_archive'), icon: <Archive size={15} />, group: 'organize', onSelect: () => void props.onArchive(cipher) });
+  }
+  menuEntries.push({
+    label: isDeleted ? t('txt_delete_permanently') : t('txt_delete'),
+    icon: <Trash2 size={15} />,
+    danger: true,
+    group: 'delete',
+    onSelect: () => props.onDelete(cipher),
+  });
+
   return (
     <div className="detail-doc">
       <header className="detail-hero">
@@ -259,7 +231,6 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
           <div className="detail-hero-meta">
             {folderPath ? (
               <button type="button" className="detail-crumbs" title={folderPath} onClick={() => props.onOpenFolder(cipher.folderId!)}>
-                <Folder size={13} aria-hidden="true" />
                 {folderPath.split('/').map((part, index) => (
                   <span key={index} className="detail-crumb">
                     {index > 0 && <ChevronRight size={12} aria-hidden="true" />}
@@ -268,7 +239,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                 ))}
               </button>
             ) : (
-              <span className="detail-crumbs muted"><Folder size={13} aria-hidden="true" /> {t('txt_no_folder')}</span>
+              <span className="detail-crumbs muted">{t('txt_no_folder')}</span>
             )}
             {isArchived && <span className="list-badge archive-badge">{t('txt_archived')}</span>}
           </div>
@@ -280,35 +251,37 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
             </button>
           ) : (
             <>
-              <button type="button" className="btn btn-primary small" onClick={props.onStartEdit}>
-                <Pencil size={14} className="btn-icon" /> {t('txt_edit')}
+              <button
+                type="button"
+                className={`explorer-icon-btn detail-star ${cipher.favorite ? 'on' : ''}`}
+                title={t('txt_favorite')}
+                aria-label={t('txt_favorite')}
+                aria-pressed={!!cipher.favorite}
+                onClick={() => props.onToggleFavorite(cipher)}
+              >
+                <Star size={16} />
               </button>
-              {isArchived ? (
-                <button type="button" className="btn btn-secondary small icon-only" title={t('txt_unarchive')} aria-label={t('txt_unarchive')} onClick={() => void props.onUnarchive(cipher)}>
-                  <RotateCcw size={14} className="btn-icon" />
-                </button>
-              ) : (
-                <button type="button" className="btn btn-secondary small icon-only" title={t('txt_archive')} aria-label={t('txt_archive')} onClick={() => void props.onArchive(cipher)}>
-                  <Archive size={14} className="btn-icon" />
-                </button>
-              )}
+              <button type="button" className="btn btn-secondary small detail-edit" onClick={props.onStartEdit}>{t('txt_edit')}</button>
             </>
           )}
           <button
             type="button"
-            className="btn btn-danger small icon-only"
-            title={isDeleted ? t('txt_delete_permanently') : t('txt_delete')}
-            aria-label={isDeleted ? t('txt_delete_permanently') : t('txt_delete')}
-            onClick={() => props.onDelete(cipher)}
+            className="explorer-icon-btn"
+            title={t('txt_more_actions')}
+            aria-label={t('txt_more_actions')}
+            aria-haspopup="menu"
+            onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, menuEntries))}
           >
-            <Trash2 size={14} className="btn-icon" />
+            <MoreHorizontal size={17} />
           </button>
         </div>
       </header>
 
       {props.environments.length > 1 && (
         <nav className="detail-envs" aria-label={t('txt_environments')}>
-          <Layers size={13} aria-hidden="true" className="detail-envs-icon" />
+          <button type="button" className="explorer-icon-btn" title={t('txt_environments')} aria-label={t('txt_environments')} onClick={props.onOpenEnvironments}>
+            <Layers size={15} />
+          </button>
           {props.environments.map((env) => (
             <button
               key={env.id}
@@ -320,12 +293,6 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
               {env.label}
             </button>
           ))}
-          <span className="explorer-scope-spacer" />
-          {!locked && (
-            <button type="button" className="btn btn-secondary small" onClick={props.onCompareEnvironments}>
-              <Columns3 size={14} className="btn-icon" /> {t('txt_compare')}
-            </button>
-          )}
         </nav>
       )}
 
@@ -342,7 +309,7 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
 
       {!locked && (
         <>
-          {cipher.login && (cipher.login.decUsername || password || cipher.login.decTotp || props.passkeyCreatedAt) && (
+          {cipher.login && (
             <Section title={t('txt_login_credentials')}>
               <Field label={t('txt_username')} value={cipher.login.decUsername || ''} />
               <Field
@@ -351,25 +318,10 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
                 secret
                 revealed={props.showPassword}
                 onToggleReveal={props.onToggleShowPassword}
-                actions={(
-                  <button
-                    type="button"
-                    className="copy-icon-btn"
-                    title={checkingBreach ? t('txt_checking_password_security') : t('txt_check_password_breach')}
-                    aria-label={checkingBreach ? t('txt_checking_password_security') : t('txt_check_password_breach')}
-                    disabled={checkingBreach}
-                    onClick={() => void checkBreach()}
-                  >
-                    {checkingBreach ? <RefreshCw size={14} className="spin" /> : <ShieldCheck size={14} />}
-                  </button>
-                )}
+                actions={checkingBreach
+                  ? <span className="detail-field-note" role="status"><RefreshCw size={13} className="spin" /> {t('txt_checking_password_security')}</span>
+                  : strength > 0 && <span className={`detail-strength level-${strength}`} title={t('txt_password_strength')}>{t(STRENGTH_KEYS[strength - 1])}</span>}
               >
-                {strength > 0 && (
-                  <div className={`strength-meter level-${strength}`} aria-label={`${t('txt_password_strength')}: ${t(STRENGTH_KEYS[strength - 1])}`}>
-                    <span /><span /><span /><span />
-                    <em>{t(STRENGTH_KEYS[strength - 1])}</em>
-                  </div>
-                )}
                 {breachResult && (
                   <div className={`password-breach-inline ${breachResult.available ? (breachResult.count ? 'danger' : 'safe') : 'warning'}`} role="status">
                     {breachResult.available ? (breachResult.count ? <ShieldAlert size={15} /> : <ShieldCheck size={15} />) : <AlertTriangle size={15} />}
@@ -379,40 +331,13 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
               </Field>
               {!!cipher.login.decTotp && (
                 <Field
-                  label={t('txt_totp')}
+                  label={t('txt_code')}
                   value={props.totpLive?.code || ''}
                   copy={() => props.totpLive?.code || ''}
-                  display={(
-                    <span className="totp-inline">
-                      <strong className="mono">{props.totpLive ? formatTotp(props.totpLive.code) : t('txt_text_3')}</strong>
-                      <span className="totp-timer" title={t('txt_refresh_in_seconds_s', { seconds: props.totpLive ? props.totpLive.remain : 0 })}>
-                        <svg viewBox="0 0 36 36" className="totp-ring" role="presentation" aria-hidden="true">
-                          <circle className="totp-ring-track" cx="18" cy="18" r="15.9155" />
-                          <circle
-                            className="totp-ring-progress"
-                            cx="18"
-                            cy="18"
-                            r="15.9155"
-                            style={{
-                              strokeDasharray: `${TOTP_RING_CIRCUMFERENCE} ${TOTP_RING_CIRCUMFERENCE}`,
-                              strokeDashoffset: String(TOTP_RING_CIRCUMFERENCE - TOTP_RING_CIRCUMFERENCE * totpProgress(props.totpLive)),
-                            }}
-                          />
-                        </svg>
-                        <span className="totp-timer-value">{props.totpLive ? props.totpLive.remain : 0}</span>
-                      </span>
-                    </span>
-                  )}
+                  display={<strong className="totp-code">{props.totpLive ? formatTotp(props.totpLive.code) : t('txt_text_3')}</strong>}
+                  actions={<span className="detail-field-note">{t('txt_seconds_left', { seconds: props.totpLive?.remain ?? 0 })}</span>}
                 />
               )}
-              {!!props.passkeyCreatedAt && (
-                <Field label={t('txt_passkey')} value={t('txt_passkey_created_at_value', { value: formatHistoryTime(props.passkeyCreatedAt) })} copy={false} />
-              )}
-            </Section>
-          )}
-
-          {uris.length > 0 && (
-            <Section title={t('txt_autofill_options')}>
               {uris.map((value, index) => {
                 const unreadable = looksLikeCipherString(value);
                 return (
@@ -515,111 +440,76 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
             </Section>
           )}
 
-          {!!(cipher.decNotes || '').trim() && (
-            <Section
-              title={t('txt_notes')}
-              action={(
-                <span className="detail-field-actions">
-                  <button
-                    type="button"
-                    className="copy-icon-btn"
-                    title={revealed.notes ? t('txt_hide') : t('txt_reveal')}
-                    aria-label={revealed.notes ? t('txt_hide') : t('txt_reveal')}
-                    onClick={() => setRevealed((current) => ({ ...current, notes: !current.notes }))}
-                  >
-                    {revealed.notes ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                  <CopyIconButton label={t('txt_copy')} icon={<Clipboard size={14} />} getValue={() => cipher.decNotes || ''} />
-                </span>
-              )}
-            >
-              <div className="detail-notes">{revealed.notes ? cipher.decNotes : <span className="secret-mask">{mask(cipher.decNotes || '')}</span>}</div>
-            </Section>
-          )}
-
-          {fields.length > 0 && (
-            <Section
-              title={t('txt_custom_fields')}
-              action={(
-                <button
-                  type="button"
-                  className="btn btn-secondary small"
-                  onClick={() => copyToClipboard(toDotenv(
-                    fields
-                      .filter((field) => [0, 1].includes(parseFieldType(field.type)) && field.decName)
-                      // Labels are free text; make them valid env names.
-                      .map((field) => ({ key: field.decName!.trim().replace(/[^A-Za-z0-9_]/g, '_'), value: field.decValue || '' }))
-                  ))}
-                >
-                  <FileCode2 size={14} className="btn-icon" /> {t('txt_copy_as_env')}
-                </button>
-              )}
-            >
-              {fields.map((field, index) => {
-                const fieldType = parseFieldType(field.type);
-                const label = field.decName || t('txt_field');
-                const raw = field.decValue || '';
-                if (fieldType === 2) {
-                  const checked = toBooleanFieldValue(raw);
-                  return (
-                    <Field
-                      key={`field-${index}`}
-                      label={label}
-                      value={raw}
-                      display={<span className="detail-bool">{checked ? <Check size={14} /> : <Square size={14} />} {checked ? t('txt_checked') : t('txt_unchecked')}</span>}
-                    />
-                  );
-                }
-                // An empty custom field is a placeholder to fill in later (added from the compare view).
-                if (!raw) return <Field key={`field-${index}`} label={label} value="" display={<span className="detail-field-empty">—</span>} />;
+          <Section title={t('txt_more_fields')}>
+            {fields.map((field, index) => {
+              const fieldType = parseFieldType(field.type);
+              const label = field.decName || t('txt_field');
+              const raw = field.decValue || '';
+              if (fieldType === 2) {
+                const checked = toBooleanFieldValue(raw);
                 return (
                   <Field
                     key={`field-${index}`}
                     label={label}
                     value={raw}
-                    secret={fieldType === 1}
-                    revealed={!!props.hiddenFieldVisibleMap[index]}
-                    onToggleReveal={() => props.onToggleHiddenField(index)}
-                    multiline={fieldType !== 1}
+                    display={<span className="detail-bool">{checked ? <Check size={14} /> : <Square size={14} />} {checked ? t('txt_checked') : t('txt_unchecked')}</span>}
                   />
                 );
-              })}
-            </Section>
-          )}
+              }
+              // An empty custom field is a placeholder to fill in later (added from the compare view).
+              if (!raw) return <Field key={`field-${index}`} label={label} copy={false} display={<span className="detail-field-empty">—</span>} />;
+              return (
+                <Field
+                  key={`field-${index}`}
+                  label={label}
+                  value={raw}
+                  secret={fieldType === 1}
+                  revealed={!!props.hiddenFieldVisibleMap[index]}
+                  onToggleReveal={() => props.onToggleHiddenField(index)}
+                  multiline={fieldType !== 1}
+                />
+              );
+            })}
+            {!!props.passkeyCreatedAt && (
+              <Field label={t('txt_passkey')} value={t('txt_passkey_created_at_value', { value: formatHistoryTime(props.passkeyCreatedAt) })} copy={false} />
+            )}
+            {selectedAttachments.map((attachment) => {
+              const attachmentId = String(attachment?.id || '').trim();
+              if (!attachmentId) return null;
+              const fileName = String(attachment.decFileName || attachment.fileName || attachmentId).trim() || attachmentId;
+              return (
+                <Field
+                  key={`view-attachment-${attachmentId}`}
+                  label={t('txt_attachment')}
+                  value={[fileName, formatAttachmentSize(attachment)].filter(Boolean).join(', ')}
+                  copy={false}
+                  actions={(
+                    <button
+                      type="button"
+                      className="detail-field-link"
+                      aria-label={`${formatDownloadLabel(attachmentId)}: ${fileName}`}
+                      disabled={props.downloadingAttachmentKey === `${cipher.id}:${attachmentId}`}
+                      onClick={() => props.onDownloadAttachment(cipher, attachmentId)}
+                    >
+                      <Download size={13} /> {formatDownloadLabel(attachmentId)}
+                    </button>
+                  )}
+                />
+              );
+            })}
+            <Field label={t('txt_notes')} value={cipher.decNotes || ''} {...secret('notes')} plain multiline />
+          </Section>
 
-          {selectedAttachments.some((attachment) => String(attachment?.id || '').trim()) && (
-            <Section title={t('txt_attachments')}>
-              <div className="attachment-list">
-                {selectedAttachments.map((attachment) => {
-                  const attachmentId = String(attachment?.id || '').trim();
-                  if (!attachmentId) return null;
-                  const fileName = String(attachment.decFileName || attachment.fileName || attachmentId).trim() || attachmentId;
-                  return (
-                    <div key={`view-attachment-${attachmentId}`} className="attachment-row">
-                      <div className="attachment-main">
-                        <Paperclip size={14} />
-                        <div className="attachment-text">
-                          <strong className="value-ellipsis" title={fileName}>{fileName}</strong>
-                          <span>{formatAttachmentSize(attachment)}</span>
-                        </div>
-                      </div>
-                      <div className="kv-actions">
-                        <button
-                          type="button" title={formatDownloadLabel(attachmentId)} aria-label={formatDownloadLabel(attachmentId)}
-                          className="btn btn-secondary small"
-                          disabled={props.downloadingAttachmentKey === `${cipher.id}:${attachmentId}`}
-                          onClick={() => props.onDownloadAttachment(cipher, attachmentId)}
-                        >
-                          <Download size={14} className="btn-icon" /> {formatDownloadLabel(attachmentId)}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Section>
-          )}
-
+          <p className="detail-hint">
+            {t('txt_click_row_to_copy')}{' '}
+            <button type="button" className="password-history-link" onClick={() => setItemHistoryOpen(true)}>{t('txt_item_history')}</button>
+            {passwordHistoryEntries.length > 0 && (
+              <>
+                {' · '}
+                <button type="button" className="password-history-link" onClick={() => setPasswordHistoryOpen(true)}>{t('txt_password_history')}</button>
+              </>
+            )}
+          </p>
           {(cipher.creationDate || cipher.revisionDate) && (
             <footer className="detail-meta">
               <span>{t('txt_last_edited_value', { value: formatHistoryTime(cipher.revisionDate) })}</span>
@@ -627,26 +517,19 @@ export default function VaultDetailView(props: VaultDetailViewProps) {
               {!!cipher.login?.passwordRevisionDate && (
                 <span>{t('txt_password_updated_value', { value: formatHistoryTime(cipher.login.passwordRevisionDate) })}</span>
               )}
-              {passwordHistoryEntries.length > 0 && (
-                <button type="button" className="password-history-link" onClick={() => setPasswordHistoryOpen(true)}>
-                  {t('txt_password_history')}
-                </button>
-              )}
-              <button type="button" className="password-history-link" onClick={() => setItemHistoryOpen(true)}>
-                {t('txt_item_history')}
-              </button>
             </footer>
           )}
         </>
       )}
       {itemHistoryOpen && (
         <ItemHistoryDialog
-          cipher={cipher}
+          items={[{ cipher, label: '' }]}
           onClose={() => setItemHistoryOpen(false)}
-          onLoad={() => props.onLoadVersions(cipher)}
-          onRestore={(versionId) => props.onRestoreVersion(cipher, versionId)}
+          onLoad={props.onLoadVersions}
+          onRestore={props.onRestoreVersion}
         />
       )}
+      {menu && <PopoverMenu {...menu} onClose={() => setMenu(null)} />}
       <PasswordHistoryDialog
         open={passwordHistoryOpen}
         entries={passwordHistoryEntries}

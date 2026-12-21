@@ -1,4 +1,3 @@
-import { useMemo } from 'preact/hooks';
 import { cipherFieldMetadata } from '@/lib/cipher-fields';
 import {
   BookUser,
@@ -13,7 +12,8 @@ import {
 } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
-import type { Cipher, CipherAttachment, CustomFieldType, VaultDraft, VaultDraftField, VaultDraftLoginUri } from '@/lib/types';
+import { toDotenv } from '@/lib/dotenv';
+import type { Cipher, Folder, CipherAttachment, CustomFieldType, VaultDraft, VaultDraftLoginUri } from '@/lib/types';
 import { firstCipherUri, hostFromUri, websiteIconUrl } from '@/lib/website-utils';
 import { normalizeEquivalentDomain } from '@shared/domain-normalize';
 import WebsiteIcon from './WebsiteIcon';
@@ -27,8 +27,31 @@ export type SidebarFilter =
   | { kind: 'archive' }
   | { kind: 'trash' }
   | { kind: 'duplicates' }
-  | { kind: 'type'; value: TypeFilter }
   | { kind: 'folder'; folderId: string | null };
+
+// The name of what the list is showing, for its header and the phone title bar.
+export function vaultScopeTitle(filter: SidebarFilter, folders: readonly Folder[]): string {
+  switch (filter.kind) {
+    case 'favorite': return t('txt_favorites');
+    case 'archive': return t('txt_archive');
+    case 'trash': return t('txt_trash');
+    case 'duplicates': return t('txt_duplicates');
+    case 'folder': {
+      if (filter.folderId === null) return t('txt_no_folder');
+      const folder = folders.find((item) => item.id === filter.folderId);
+      const path = folder?.decName || folder?.name || '';
+      return path.slice(path.lastIndexOf('/') + 1) || t('txt_folder');
+    }
+    default: return t('txt_all_items');
+  }
+}
+
+// Text and hidden fields as .env lines. Labels are free text, so they are made valid names.
+export function cipherDotenv(cipher: Cipher): string {
+  return toDotenv((cipher.fields || [])
+    .filter((field) => [0, 1].includes(parseFieldType(field.type)) && field.decName)
+    .map((field) => ({ key: field.decName!.trim().replace(/[^A-Za-z0-9_]/g, '_'), value: field.decValue || '' })));
+}
 
 interface TypeOption {
   type: number;

@@ -9,7 +9,7 @@
   @apply mb-4 block;
 }
 
-.field > span {
+.field > span:not(.field-help) {
   @apply mb-2 block;
   font-size: var(--font-sm);
   font-weight: 600;
@@ -28,15 +28,6 @@
   line-height: var(--leading-snug);
   letter-spacing: var(--tracking-normal);
   color: var(--text);
-}
-
-select.input {
-  @apply py-0 pe-3.5;
-  line-height: 1.5;
-  appearance: auto;
-  -webkit-appearance: auto;
-  -moz-appearance: auto;
-  background-image: none;
 }
 
 input[type='file'].input {
@@ -90,7 +81,8 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .input-icon-btn {
-  @apply absolute inset-e-2 top-1/2 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-slate-700 transition;
+  @apply absolute inset-e-2 top-1/2 grid h-8 w-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent transition;
+  color: var(--muted);
   transform: translateY(-50%);
 }
 
@@ -110,7 +102,8 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .eye-btn {
-  @apply absolute inset-e-2.5 top-1/2 grid h-8 w-8 cursor-pointer place-items-center border-0 bg-transparent text-slate-700 transition;
+  @apply absolute inset-e-2.5 top-1/2 grid h-8 w-8 cursor-pointer place-items-center border-0 bg-transparent transition;
+  color: var(--muted);
   transform: translateY(-50%);
 }
 
@@ -191,11 +184,17 @@ input[type='file'].input::file-selector-button:hover {
 }
 
 .field-help {
-  @apply mt-2;
+  @apply mt-2 block;
   font-size: var(--font-xs);
   line-height: var(--leading-relaxed);
   letter-spacing: var(--tracking-normal);
   color: var(--muted);
+  font-weight: 450;
+}
+
+.field-help.error,
+:root[data-theme='dark'] .field-help.error {
+  color: var(--danger);
 }
 
 .check-line-compact {

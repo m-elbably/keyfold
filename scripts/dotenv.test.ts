@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { duplicateKeys, envFieldChanges, envFieldsText, parseDotenv, replaceEnvFields, scanDotenv, toDotenv } from '../webapp/src/lib/dotenv';
+import { duplicateKeys, envFieldChanges, envFieldsText, mergeEnvFields, parseDotenv, replaceEnvFields, scanDotenv, toDotenv } from '../webapp/src/lib/dotenv';
 
 test('parses comments, export, quotes and escapes', () => {
   const text = [
@@ -77,4 +77,21 @@ test('change summary compares bulk text with the fields', () => {
     removed: ['DROP'],
   });
   assert.deepEqual(envFieldChanges(fields, envFieldsText(fields)), { added: [], changed: [], removed: [] });
+});
+
+test('import adds new keys as hidden fields, updates known ones and removes nothing', () => {
+  const fields = [
+    { type: 0, label: 'REGION', value: 'eu' },
+    { type: 1, label: 'KEY', value: 'old' },
+    { type: 3, label: 'LINKED', value: '' },
+  ];
+  const { fields: next, changes } = mergeEnvFields(fields, 'KEY=new\nREGION=eu\nADD=1\nADD=2\nLINKED=x');
+  assert.deepEqual(next, [
+    { type: 0, label: 'REGION', value: 'eu' },
+    { type: 1, label: 'KEY', value: 'new' },
+    { type: 3, label: 'LINKED', value: '' },
+    { type: 1, label: 'ADD', value: '2' },
+    { type: 1, label: 'LINKED', value: 'x' },
+  ]);
+  assert.deepEqual(changes, { added: ['ADD', 'LINKED'], changed: ['KEY'], removed: [] });
 });

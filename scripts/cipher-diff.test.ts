@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cipherFieldValues, diffCipherFields } from '../webapp/src/lib/cipher-diff';
+import { cipherFieldValues, diffCipherFields, itemHistoryStates, lineDiff } from '../webapp/src/lib/cipher-diff';
 
 const labels = { name: 'Name', notes: 'Notes', websites: 'Websites' };
 
@@ -218,4 +218,22 @@ test('adding a field appends it without touching the original draft', () => {
 test('adding a field that already exists leaves the draft as it is', () => {
   const draft: any = { customFields: [{ type: 1, label: 'B', value: 'kept' }] };
   assert.equal(addFieldToDraft(draft, { label: 'B', value: 'new', type: 1 }), draft);
+});
+
+test('item history lists what each save changed and folds saves that changed no field', () => {
+  const state = (id: string, value: string) => ({ id, savedAt: id, fields: [{ key: 'a', label: 'A', value, secret: false }] });
+  const states = itemHistoryStates([state('', '3'), state('v4', '3'), state('v3', '2'), state('v2', '2'), state('v1', '1')]);
+  assert.deepEqual(states.map((s) => [s.id, s.changes?.map((c) => [c.before, c.after]) ?? null]), [
+    ['', [['2', '3']]],
+    ['v2', [['1', '2']]],
+    ['v1', null],
+  ]);
+});
+
+test('line diff marks added and removed lines and skips far unchanged ones', () => {
+  const show = (a: string, b: string) => lineDiff(a, b).map((l) => ({ same: ' ', removed: '-', added: '+', gap: '~' })[l.kind] + l.text);
+  assert.deepEqual(show('A=1\nB=2\nC=3', 'A=1\nB=5\nC=3\nD=4'), [' A=1', '-B=2', '+B=5', ' C=3', '+D=4']);
+  assert.deepEqual(show('1\n2\n3\n4\n5', '1\n2\n3\n4\nx'), ['~', ' 3', ' 4', '-5', '+x']);
+  assert.deepEqual(show('', 'new'), ['+new']);
+  assert.deepEqual(show('old', ''), ['-old']);
 });

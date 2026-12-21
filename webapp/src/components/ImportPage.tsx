@@ -4,6 +4,7 @@ import { createPortal } from 'preact/compat';
 import { strFromU8, unzipSync, type UnzipFileInfo } from 'fflate';
 import { BlobReader, Uint8ArrayWriter, ZipReader, configure as configureZipJs } from '@zip.js/zip.js';
 import { Download, FileUp, X } from 'lucide-preact';
+import { SettingsField, SettingsFrame, SettingsGroup } from '@/components/SettingsLayout';
 import ConfirmDialog, { useDialogLifecycle } from '@/components/ConfirmDialog';
 import type { CiphersImportPayload } from '@/lib/api/vault';
 import {
@@ -710,14 +711,9 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
   }
 
   return (
-    <div className="import-export-page">
-      <div className="import-export-panels">
-      <section className="card import-export-panel">
-        <h3>{t('txt_import')}</h3>
-        <p className="backup-inline-note">{t('txt_import_vault_data_hint')}</p>
-        <div className="field-grid">
-          <label className="field field-span-2">
-            <span>{t('txt_format')}</span>
+    <SettingsFrame title={t('nav_import_export')}>
+      <SettingsGroup title={t('txt_import')} help={t('txt_import_vault_data_hint')}>
+          <SettingsField title={t('txt_format')}>
             <select className="input" value={source} onChange={(e) => setSource((e.currentTarget as HTMLSelectElement).value as ImportSourceId)}>
               {commonSources.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -735,10 +731,9 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
                 </option>
               ))}
             </select>
-          </label>
+          </SettingsField>
 
-          <label className="field field-span-2">
-            <span>{t('txt_source_file')}</span>
+          <SettingsField title={t('txt_source_file')}>
             <input
               className="input"
               type="file"
@@ -748,10 +743,9 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
                 setFile(next);
               }}
             />
-          </label>
+          </SettingsField>
 
-          <label className="field field-span-2">
-            <span>{t('txt_folder_handling')}</span>
+          <SettingsField title={t('txt_folder_handling')}>
             <select
               className="input"
               value={folderMode}
@@ -761,11 +755,10 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
               <option value="none">{t('txt_import_folder_mode_none')}</option>
               <option value="target">{t('txt_import_folder_mode_target')}</option>
             </select>
-          </label>
+          </SettingsField>
 
           {folderMode === 'target' && (
-            <label className="field field-span-2">
-              <span>{t('txt_target_folder')}</span>
+            <SettingsField title={t('txt_target_folder')}>
               <select className="input" value={targetFolderId} onChange={(e) => setTargetFolderId((e.currentTarget as HTMLSelectElement).value)}>
                 <option value="">{t('txt_select_folder_placeholder')}</option>
                 {folders
@@ -777,28 +770,22 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
                     </option>
                   ))}
               </select>
-            </label>
+            </SettingsField>
           )}
-        </div>
-
-        <div className="actions">
+        <div className="settings-row settings-row-end">
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary small"
             disabled={isSubmitting || (folderMode === 'target' && !targetFolderId)}
             onClick={() => void handleSubmit()}
           >
             <FileUp size={15} /> {isSubmitting ? t('txt_loading') : t('txt_import')}
           </button>
         </div>
-      </section>
+      </SettingsGroup>
 
-      <section className="card import-export-panel">
-        <h3>{t('txt_export')}</h3>
-        <p className="backup-inline-note">{t('txt_export_vault_data_hint')}</p>
-        <div className="field-grid">
-          <label className="field field-span-2">
-            <span>{t('txt_format')}</span>
+      <SettingsGroup title={t('txt_export')} help={t('txt_export_vault_data_hint')}>
+          <SettingsField title={t('txt_format')}>
             <select
               className="input"
               value={exportFormat}
@@ -813,11 +800,10 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
                 </option>
               ))}
             </select>
-          </label>
+          </SettingsField>
 
           {exportNeedsMode && (
-            <label className="field field-span-2">
-              <span>{t('txt_encrypted_mode')}</span>
+            <SettingsField title={t('txt_encrypted_mode')}>
               <select
                 className="input"
                 value={encryptedJsonMode}
@@ -826,42 +812,37 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
                 <option value="account">{t('txt_account_verification')}</option>
                 <option value="password">{t('txt_password_verification')}</option>
               </select>
-            </label>
+            </SettingsField>
           )}
 
           {exportNeedsFilePassword && (
-            <label className="field field-span-2">
-              <span>{t('txt_file_password')}</span>
+            <SettingsField title={t('txt_file_password')}>
               <input
                 className="input"
                 type="password"
                 value={exportPassword}
                 onInput={(e) => setExportPassword((e.currentTarget as HTMLInputElement).value)}
               />
-            </label>
+            </SettingsField>
           )}
 
           {exportIsZip && (
-            <label className="field field-span-2">
-              <span>{t('txt_zip_password_optional')}</span>
+            <SettingsField title={t('txt_zip_password_optional')}>
               <input
                 className="input"
                 type="password"
                 value={zipPassword}
                 onInput={(e) => setZipPassword((e.currentTarget as HTMLInputElement).value)}
               />
-            </label>
+            </SettingsField>
           )}
-        </div>
-
-        <div className="actions">
-          <button type="button" className="btn btn-primary" disabled={isExporting} onClick={() => void handleExport()}>
+        <div className="settings-row settings-row-end">
+          <button type="button" className="btn btn-primary small" disabled={isExporting} onClick={() => void handleExport()}>
             <Download size={15} className="btn-icon" />
             {isExporting ? t('txt_loading') : t('txt_export')}
           </button>
         </div>
-      </section>
-      </div>
+      </SettingsGroup>
 
       <ConfirmDialog
         open={exportAuthDialogOpen}
@@ -1016,6 +997,6 @@ export default function ImportPage({ onImport, onImportEncryptedRaw, accountKeys
           </section>
         </div>
       ), document.body) : null}
-    </div>
+    </SettingsFrame>
   );
 }

@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'preact/compat';
 import { useEffect } from 'preact/hooks';
 import { Link, Route, Switch } from 'wouter';
-import { ArrowUpDown, Cloud, FileClock, Globe2, LogOut, Settings as SettingsIcon, Shield, ShieldCheck, ShieldUser } from 'lucide-preact';
+import { ArrowUpDown, ChevronLeft, Cloud, FileClock, Globe2, LogOut, Settings as SettingsIcon, Shield, ShieldCheck, ShieldUser } from 'lucide-preact';
 import type { ImportAttachmentFile, ImportResultSummary } from '@/components/ImportPage';
 import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import LoadingState from '@/components/LoadingState';
@@ -11,6 +11,7 @@ import type { CiphersImportPayload } from '@/lib/api/vault';
 import { t } from '@/lib/i18n';
 import type { AccountPasskeyCredential, AdminInvite, AdminUser, AuditLogListResult, AuditLogSettings, AuthRequest, AuthorizedDevice, Cipher, CustomEquivalentDomain, DomainRules, Folder as VaultFolder, Profile, Send, SendDraft, SessionState, TwoFactorPasskeySettings, VaultDraft, YubiKeyOtpSettings } from '@/lib/types';
 import type { ExportRequest } from '@/lib/export-formats';
+import type { SidebarFilter } from '@/components/vault/vault-page-helpers';
 
 const VaultPage = lazy(() => import('@/components/VaultPage'));
 const SendsPage = lazy(() => import('@/components/SendsPage'));
@@ -41,7 +42,6 @@ export interface AppMainRoutesProps {
   profileLoading: boolean;
   session: SessionState | null;
   mobileLayout: boolean;
-  mobileSidebarToggleKey: number;
   themePreference: 'system' | 'light' | 'dark';
   importRoute: string;
   settingsHomeRoute: string;
@@ -179,7 +179,12 @@ export interface AppMainRoutesProps {
   onRestoreRemoteBackupAllowingChecksumMismatch: (masterPassword: string, destinationId: string, path: string, replaceExisting?: boolean) => Promise<AdminBackupImportResponse>;
 }
 
-export default function AppMainRoutes(props: AppMainRoutesProps) {
+interface VaultFilterProps {
+  vaultFilter: SidebarFilter;
+  onVaultFilterChange: (filter: SidebarFilter) => void;
+}
+
+export default function AppMainRoutes(props: AppMainRoutesProps & VaultFilterProps) {
   const importRoutePaths = [props.importRoute, '/tools/import', '/tools/import-export', '/tools/import-data', '/import', '/import-export'] as const;
   const deviceManagementRoutePaths = ['/security/devices', '/settings/security/device-management'] as const;
   const isAdmin = String(props.profile?.role || '').toLowerCase() === 'admin';
@@ -196,16 +201,18 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
     </Suspense>
   );
 
+  const mobileBack = props.mobileLayout && (
+    <div className="mobile-settings-subhead">
+      <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
+        <ChevronLeft size={14} className="btn-icon" />
+        {t('txt_back')}
+      </button>
+    </div>
+  );
+
   const renderImportPageRoute = () => (
     <div className="stack">
-      {props.mobileLayout && (
-        <div className="mobile-settings-subhead">
-          <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-            <span className="btn-icon" aria-hidden="true">{"<"}</span>
-            {t('txt_back')}
-          </button>
-        </div>
-      )}
+      {mobileBack}
       {importPageContent}
     </div>
   );
@@ -214,16 +221,9 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
     <Switch>
       <Route path="/security/password-health">
         <div className="stack">
-          {props.mobileLayout && (
-            <div className="mobile-settings-subhead">
-              <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-                <span className="btn-icon" aria-hidden="true">{"<"}</span>
-                {t('txt_back')}
-              </button>
-            </div>
-          )}
+          {mobileBack}
           <Suspense fallback={<RouteContentFallback />}>
-            <PasswordSecurityPage ciphers={props.decryptedCiphers} loading={props.ciphersLoading} />
+            <PasswordSecurityPage ciphers={props.decryptedCiphers} loading={props.ciphersLoading} onDelete={props.onDeleteVaultItem} />
           </Suspense>
         </div>
       </Route>
@@ -244,8 +244,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             onBulkDelete={props.onBulkDeleteSends}
             uploadingSendFileName={props.uploadingSendFileName}
             sendUploadPercent={props.sendUploadPercent}
-            mobileSidebarToggleKey={props.mobileSidebarToggleKey}
-            onNotify={props.onNotify}
+            mobileLayout={props.mobileLayout}
           />
         </Suspense>
       </Route>
@@ -277,10 +276,8 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             onBulkMove={props.onBulkMoveVaultItems}
             onVerifyMasterPassword={props.onVerifyMasterPassword}
             onNotify={props.onNotify}
-            onCreateFolder={props.onCreateFolder}
-            onRenameFolder={props.onRenameFolder}
-            onDeleteFolder={props.onDeleteFolder}
-            onBulkDeleteFolders={props.onBulkDeleteFolders}
+            filter={props.vaultFilter}
+            onFilterChange={props.onVaultFilterChange}
             onDownloadAttachment={props.onDownloadVaultAttachment}
             onLoadVersions={props.onLoadVaultItemVersions}
             onRestoreVersion={props.onRestoreVaultItemVersion}
@@ -291,19 +288,13 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
           />
         </Suspense>
       </Route>
-      <Route path={props.settingsAccountRoute}>
-        {props.profile ? (
+      <Route path={`${props.settingsAccountRoute}/:section?`}>
+        {(params: { section?: string }) => props.profile ? (
           <div className="stack">
-            {props.mobileLayout && (
-              <div className="mobile-settings-subhead">
-                <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-                  <span className="btn-icon" aria-hidden="true">{"<"}</span>
-                  {t('txt_back')}
-                </button>
-              </div>
-            )}
+            {mobileBack}
             <Suspense fallback={<RouteContentFallback />}>
               <SettingsPage
+                section={props.mobileLayout ? null : params.section || 'profile'}
                 profile={props.profile}
                 totpEnabled={props.totpEnabled}
                 yubikeyEnabled={props.yubikeyEnabled}
@@ -409,14 +400,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
       {deviceManagementRoutePaths.map((path) => (
         <Route key={path} path={path}>
           <div className="stack">
-            {props.mobileLayout && (
-              <div className="mobile-settings-subhead">
-                <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-                  <span className="btn-icon" aria-hidden="true">{"<"}</span>
-                  {t('txt_back')}
-                </button>
-              </div>
-            )}
+            {mobileBack}
             <Suspense fallback={<RouteContentFallback />}>
               <SecurityDevicesPage
                 devices={props.authorizedDevices}
@@ -443,15 +427,8 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
         </Route>
       ))}
       <Route path="/settings/domain-rules">
-        <div className="stack domain-rules-route">
-          {props.mobileLayout && (
-            <div className="mobile-settings-subhead">
-              <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-                <span className="btn-icon" aria-hidden="true">{"<"}</span>
-                {t('txt_back')}
-              </button>
-            </div>
-          )}
+        <div className="stack">
+          {mobileBack}
           <Suspense fallback={<RouteContentFallback />}>
             <DomainRulesPage
               rules={props.domainRules}
@@ -466,14 +443,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
       </Route>
       <Route path="/admin">
         <div className="stack">
-          {props.mobileLayout && (
-            <div className="mobile-settings-subhead">
-              <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-                <span className="btn-icon" aria-hidden="true">{"<"}</span>
-                {t('txt_back')}
-              </button>
-            </div>
-          )}
+          {mobileBack}
           <Suspense fallback={<RouteContentFallback />}>
             <AdminPage
               currentUserId={props.profile?.id || ''}
@@ -495,6 +465,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
       <Route path="/logs">
         {isAdmin ? (
           <div className="stack">
+            {mobileBack}
             <Suspense fallback={<RouteContentFallback />}>
               <LogCenterPage
                 onLoadLogs={props.onLoadAuditLogs}
@@ -502,8 +473,6 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
                 onSaveSettings={props.onSaveAuditLogSettings}
                 onClearLogs={props.onClearAuditLogs}
                 onNotify={props.onNotify}
-                mobileLayout={props.mobileLayout}
-                onMobileBack={() => props.onNavigate(props.settingsHomeRoute)}
               />
             </Suspense>
           </div>
@@ -520,14 +489,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
       <Route path="/backup">
         {isAdmin ? (
           <div className="stack">
-            {props.mobileLayout && (
-              <div className="mobile-settings-subhead">
-                <button type="button" className="btn btn-secondary small mobile-settings-back" onClick={() => props.onNavigate(props.settingsHomeRoute)}>
-                  <span className="btn-icon" aria-hidden="true">{"<"}</span>
-                  {t('txt_back')}
-                </button>
-              </div>
-            )}
+            {mobileBack}
             <Suspense fallback={<RouteContentFallback />}>
               <BackupCenterPage
                 currentUserId={props.profile?.id || null}
