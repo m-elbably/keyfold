@@ -1,13 +1,20 @@
+import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { CheckCheck, ChevronLeft, Copy, Eye, EyeOff, File, FileText, LayoutGrid, Lock, Pencil, Plus, RefreshCw, Save, Send as SendIcon, Trash2, X } from 'lucide-preact';
-import { copyTextToClipboard } from '@/lib/clipboard';
+import { ChevronLeft, FileText, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Plus, RefreshCw, Search, Send as SendIcon, SquareCheck, Trash2, X } from 'lucide-preact';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import LoadingState from '@/components/LoadingState';
+import SendEditor from '@/components/SendEditor';
+import { SettingsTag, formatSettingsDate } from '@/components/SettingsLayout';
+import DetailField from '@/components/vault/DetailField';
+import { PopoverMenu, RowIcon, SelectionBar, anchoredMenu, type MenuEntry, type MenuState } from '@/components/vault/explorer-shared';
+import { copyTextToClipboard } from '@/lib/clipboard';
 import type { Send, SendDraft } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 interface SendsPageProps {
   sends: Send[];
   loading: boolean;
+  mobileLayout: boolean;
   onRefresh: () => Promise<void>;
   onCreate: (draft: SendDraft, autoCopyLink: boolean) => Promise<void>;
   onUpdate: (send: Send, draft: SendDraft, autoCopyLink: boolean) => Promise<void>;
@@ -15,617 +22,348 @@ interface SendsPageProps {
   onBulkDelete: (ids: string[]) => Promise<void>;
   uploadingSendFileName: string;
   sendUploadPercent: number | null;
-  mobileSidebarToggleKey: number;
-  onNotify: (type: 'success' | 'error', text: string) => void;
 }
 
-type SendTypeFilter = 'all' | 'text' | 'file';
-const AUTO_COPY_KEY = 'keyfold.send.auto_copy_link.v1';
-const MOBILE_LAYOUT_QUERY = '(max-width: 1180px)';
+const isFile = (send: Send) => Number(send.type) === 1;
+const isExpired = (send: Send) => !!send.expirationDate && Date.parse(send.expirationDate) <= Date.now();
+const typeIcon = (send: Send, size: number) => (isFile(send) ? <Paperclip size={size} /> : <FileText size={size} />);
+const accessText = (send: Send) => [send.accessCount || 0, send.maxAccessCount].filter((count) => count != null).join(' / ');
 
-function daysFromNow(iso: string | null | undefined, fallback: number): string {
-  if (!iso) return String(fallback);
-  const d = new Date(iso).getTime();
-  if (!Number.isFinite(d)) return String(fallback);
-  const diff = d - Date.now();
-  const days = Math.ceil(diff / (24 * 60 * 60 * 1000));
-  return String(Math.max(days, 0));
+function accessUrl(send: Send): string {
+  const rawUrl = send.shareUrl || `/send/${send.accessId}`;
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith('/#/')) return `${window.location.origin}${rawUrl}`;
+  if (rawUrl.startsWith('#/')) return `${window.location.origin}/${rawUrl}`;
+  if (rawUrl.startsWith('/')) return `${window.location.origin}/#${rawUrl}`;
+  return `${window.location.origin}/#/${rawUrl.replace(/^\/+/, '')}`;
 }
 
-function formatSendDate(value: string | null | undefined): string {
-  if (!value) return t('txt_dash');
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return t('txt_dash');
-  return parsed.toLocaleString();
+const copyLink = (send: Send) => void copyTextToClipboard(accessUrl(send), { successMessage: t('txt_link_copied') });
+
+function StatusTags({ send }: { send: Send }) {
+  return (
+    <>
+      {send.disabled && <SettingsTag>{t('txt_disabled')}</SettingsTag>}
+      {isExpired(send) && <SettingsTag tone="warn">{t('txt_expired')}</SettingsTag>}
+    </>
+  );
 }
 
-function buildDefaultDraft(): SendDraft {
-  return {
-    type: 'text',
-    name: '',
-    notes: '',
-    text: '',
-    file: null,
-    deletionDays: '7',
-    expirationDays: '0',
-    maxAccessCount: '',
-    password: '',
-    hasPassword: false,
-    disabled: false,
-  };
-}
-
-function draftFromSend(send: Send): SendDraft {
-  return {
-    id: send.id,
-    type: Number(send.type) === 1 ? 'file' : 'text',
-    name: send.decName || '',
-    notes: send.decNotes || '',
-    text: send.decText || '',
-    file: null,
-    deletionDays: daysFromNow(send.deletionDate, 7),
-    expirationDays: daysFromNow(send.expirationDate, 0),
-    maxAccessCount: send.maxAccessCount !== null && send.maxAccessCount !== undefined ? String(send.maxAccessCount) : '',
-    password: '',
-    hasPassword: !!send.password,
-    disabled: !!send.disabled,
-  };
-}
-
+// The same list and detail as the vault, for Sends.
 export default function SendsPage(props: SendsPageProps) {
-  const getInitialIsMobileLayout = () =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia(MOBILE_LAYOUT_QUERY).matches
-      : false;
   const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState<SendTypeFilter>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
+  const [typeFilter, setTypeFilter] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [editing, setEditing] = useState<{ send: Send | null } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Send[]>([]);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<SendDraft | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>({});
-  const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
-  const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const mobileSidebarToggleKeyRef = useRef(props.mobileSidebarToggleKey);
-  const [autoCopyLink, setAutoCopyLink] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(AUTO_COPY_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const sendUploadLabel =
-    props.sendUploadPercent == null
-      ? t('txt_uploading_file_named', { name: props.uploadingSendFileName || t('txt_file') })
-      : t('txt_uploading_file_named_percent', {
-          name: props.uploadingSendFileName || t('txt_file'),
-          percent: props.sendUploadPercent,
-        });
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  // The phone title bar holds the create button.
+  const [topbarSlot, setTopbarSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setTopbarSlot(document.getElementById('topbar-create')), [props.mobileLayout]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(MOBILE_LAYOUT_QUERY);
-    const sync = () => setIsMobileLayout(media.matches);
-    sync();
-    if (typeof media.addEventListener === 'function') {
-      media.addEventListener('change', sync);
-      return () => media.removeEventListener('change', sync);
-    }
-    media.addListener(sync);
-    return () => media.removeListener(sync);
-  }, []);
+  const shown = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return props.sends.filter((send) =>
+      (!typeFilter || (typeFilter === 'file') === isFile(send))
+      && (!query || [send.decName, send.decText, send.file?.fileName].some((value) => (value || '').toLowerCase().includes(query))));
+  }, [props.sends, search, typeFilter]);
+  const selected = shown.find((send) => send.id === selectedId) || null;
+  // Only what is on screen counts as checked, so nothing hidden by a filter is deleted.
+  const checked = shown.filter((send) => checkedIds.includes(send.id));
 
-  useEffect(() => {
-    if (props.mobileSidebarToggleKey === mobileSidebarToggleKeyRef.current) return;
-    mobileSidebarToggleKeyRef.current = props.mobileSidebarToggleKey;
-    setMobileSidebarOpen((open) => !open);
-  }, [props.mobileSidebarToggleKey]);
+  const toggleChecked = (id: string) => setCheckedIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(AUTO_COPY_KEY, autoCopyLink ? '1' : '0');
-    } catch {
-      // ignore storage errors
-    }
-  }, [autoCopyLink]);
-
-  useEffect(() => {
-    if (isEditing) {
-      setMobilePanel('edit');
-    } else if (!selectedId) {
-      setMobilePanel('list');
-    }
-  }, [isEditing, selectedId]);
-
-  function startCreate(): void {
-    setIsCreating(true);
-    setIsEditing(true);
-    setDraft(buildDefaultDraft());
-    setShowPassword(false);
-    setMobilePanel('edit');
-    setMobileSidebarOpen(false);
+  function openRow(send: Send, event: MouseEvent | KeyboardEvent): void {
+    // On desktop the row's icon is its checkbox, as in the vault.
+    const onIcon = !props.mobileLayout && !!(event.target as HTMLElement).closest('.list-row-icon');
+    if (event.metaKey || event.ctrlKey || onIcon || checked.length) toggleChecked(send.id);
+    else setSelectedId(send.id);
   }
 
-  function closeDetailPanel(): void {
-    if (isEditing) {
-      setIsEditing(false);
-      setIsCreating(false);
-      setDraft(null);
-      setShowPassword(false);
-      setMobilePanel(selectedSend && !isCreating ? 'detail' : 'list');
-    } else {
-      setMobilePanel('list');
+  function menuEntries(send: Send, inList: boolean): MenuEntry[] {
+    return [
+      ...(inList ? [
+        { label: t('txt_copy_link'), icon: <Link2 size={15} />, group: 'use', onSelect: () => copyLink(send) },
+        { label: t('txt_edit'), icon: <Pencil size={15} />, group: 'use', onSelect: () => setEditing({ send }) },
+        { label: t('txt_select'), icon: <SquareCheck size={15} />, group: 'select', onSelect: () => toggleChecked(send.id) },
+      ] : []),
+      { label: t('txt_delete'), icon: <Trash2 size={15} />, group: 'delete', danger: true, onSelect: () => setPendingDelete([send]) },
+    ];
+  }
+
+  function handleKeyDown(event: KeyboardEvent): void {
+    const index = shown.findIndex((send) => send.id === selectedId);
+    const step = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: shown.length - 1 }[event.key];
+    if (step !== undefined && shown.length) {
+      event.preventDefault();
+      const next = shown[Math.max(0, Math.min(shown.length - 1, step))];
+      setSelectedId(next.id);
+      document.getElementById(`send-row-${next.id}`)?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key === ' ' && selected) {
+      event.preventDefault();
+      toggleChecked(selected.id);
+    } else if (event.key === 'F2' && selected) {
+      event.preventDefault();
+      setEditing({ send: selected });
+    } else if (event.key === 'Delete' && (checked.length || selected)) {
+      event.preventDefault();
+      setPendingDelete(checked.length ? checked : [selected!]);
+    } else if (event.key === 'a' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      setCheckedIds(shown.map((send) => send.id));
+    } else if (event.key === 'Escape' && checked.length) {
+      event.preventDefault();
+      setCheckedIds([]);
     }
   }
 
-  // Esc closes the send drawer (not while editing or when a dialog handles it).
+  // On phones an open Send covers the list; Escape goes back to it.
   useEffect(() => {
-    if (mobilePanel !== 'detail') return;
+    if (!props.mobileLayout || !selected) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (document.querySelector('.dialog-mask')) return;
-      setMobilePanel('list');
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('.dialog-mask')) setSelectedId('');
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [mobilePanel]);
+  }, [props.mobileLayout, !selected]);
 
-  const filteredSends = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return props.sends.filter((send) => {
-      if (typeFilter === 'text' && Number(send.type) !== 0) return false;
-      if (typeFilter === 'file' && Number(send.type) !== 1) return false;
-      if (!q) return true;
-      const name = (send.decName || '').toLowerCase();
-      const text = (send.decText || '').toLowerCase();
-      return name.includes(q) || text.includes(q);
-    });
-  }, [props.sends, search, typeFilter]);
-
-  useEffect(() => {
-    if (!filteredSends.length) {
-      setSelectedId(null);
-      return;
+  async function confirmDelete(): Promise<void> {
+    setBusy(true);
+    try {
+      if (pendingDelete.length === 1) await props.onDelete(pendingDelete[0]);
+      else await props.onBulkDelete(pendingDelete.map((send) => send.id));
+      setCheckedIds([]);
+      setPendingDelete([]);
+    } catch {
+      // The action already showed the error; the dialog stays open to try again.
+    } finally {
+      setBusy(false);
     }
-    // No auto-select: the empty pane is the resting state, as in the vault.
-    if (selectedId && !filteredSends.some((x) => x.id === selectedId)) {
-      setSelectedId(null);
-      setIsEditing(false);
-      setIsCreating(false);
-      setDraft(null);
-    }
-  }, [filteredSends, selectedId]);
+  }
 
-  const selectedSend = useMemo(
-    () => props.sends.find((x) => x.id === selectedId) || null,
-    [props.sends, selectedId]
+  const createButton = (
+    <button
+      type="button"
+      className={props.mobileLayout ? 'topbar-btn topbar-create' : 'btn btn-primary small explorer-create'}
+      aria-label={t('txt_new_send')}
+      title={t('txt_new_send')}
+      onClick={() => setEditing({ send: null })}
+    >
+      <Plus size={props.mobileLayout ? 21 : 15} className="btn-icon" />
+      {!props.mobileLayout && <span>{t('txt_new')}</span>}
+    </button>
   );
-  const selectedIds = useMemo(() => Object.keys(selectedMap).filter((id) => selectedMap[id]), [selectedMap]);
-  const selectedCount = selectedIds.length;
-
-  async function saveDraft(): Promise<void> {
-    if (!draft) return;
-    if (!draft.name.trim()) {
-      props.onNotify('error', t('txt_name_is_required'));
-      return;
-    }
-    if (draft.type === 'text' && !draft.text.trim()) {
-      props.onNotify('error', t('txt_text_is_required'));
-      return;
-    }
-    if (draft.type === 'file' && isCreating && !draft.file) {
-      props.onNotify('error', t('txt_please_select_a_file'));
-      return;
-    }
-    setBusy(true);
-    try {
-      if (isCreating) {
-        await props.onCreate(draft, autoCopyLink);
-        setSelectedId(null);
-      } else if (selectedSend) {
-        await props.onUpdate(selectedSend, draft, autoCopyLink);
-      }
-      setIsEditing(false);
-      setIsCreating(false);
-      setDraft(null);
-      setShowPassword(false);
-      setMobilePanel('detail');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeSend(send: Send): Promise<void> {
-    setBusy(true);
-    try {
-      await props.onDelete(send);
-      if (selectedId === send.id) setSelectedId(null);
-      setIsEditing(false);
-      setDraft(null);
-      setMobilePanel('list');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function removeSelected(): Promise<void> {
-    if (!selectedCount) return;
-    setBusy(true);
-    try {
-      await props.onBulkDelete(selectedIds);
-      setSelectedMap({});
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function getAccessUrl(send: Send): string {
-    const rawUrl = send.shareUrl || `/send/${send.accessId}`;
-    if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
-    if (rawUrl.startsWith('/#/')) return `${window.location.origin}${rawUrl}`;
-    if (rawUrl.startsWith('#/')) return `${window.location.origin}/${rawUrl}`;
-    if (rawUrl.startsWith('/')) return `${window.location.origin}/#${rawUrl}`;
-    return `${window.location.origin}/#/${rawUrl.replace(/^\/+/, '')}`;
-  }
-
-  function copyAccessUrl(send: Send): void {
-    const url = getAccessUrl(send);
-    void copyTextToClipboard(url, { successMessage: t('txt_link_copied') });
-  }
+  const uploadName = props.uploadingSendFileName;
+  const uploadLabel = !uploadName ? ''
+    : props.sendUploadPercent == null ? t('txt_uploading_file_named', { name: uploadName })
+    : t('txt_uploading_file_named_percent', { name: uploadName, percent: props.sendUploadPercent });
 
   return (
-    <div className={`vault-grid vault-explorer-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
-      {isMobileLayout && (
-        <div
-          className={`mobile-sidebar-mask ${mobileSidebarOpen ? 'open' : ''}`}
-          onClick={() => {
-            if (!mobileSidebarOpen) return;
-            setMobileSidebarOpen(false);
-          }}
-        />
-      )}
-      {isMobileLayout && (
-      <aside className={`sidebar mobile-sidebar-sheet ${mobileSidebarOpen ? 'open' : ''}`}>
-          <div className="mobile-sidebar-head">
-            <div className="mobile-sidebar-title">{t('txt_all_sends')}</div>
-            <button type="button" className="mobile-sidebar-close" onClick={() => setMobileSidebarOpen(false)} aria-label={t('txt_close')}>
-              <X size={16} />
-            </button>
-          </div>
-        <div className="sidebar-block">
-          <div className="sidebar-title">{t('txt_all_sends')}</div>
-          <button type="button" className={`tree-btn ${typeFilter === 'all' ? 'active' : ''}`} onClick={() => setTypeFilter('all')}>
-            <LayoutGrid size={14} className="tree-icon" />
-            <span className="tree-label">{t('txt_all_sends')}</span>
-          </button>
-        </div>
-        <div className="sidebar-block">
-          <div className="sidebar-title">{t('txt_type')}</div>
-          <button type="button" className={`tree-btn ${typeFilter === 'text' ? 'active' : ''}`} onClick={() => setTypeFilter('text')}>
-            <FileText size={14} className="tree-icon" />
-            <span className="tree-label">{t('txt_text')}</span>
-          </button>
-          <button type="button" className={`tree-btn ${typeFilter === 'file' ? 'active' : ''}`} onClick={() => setTypeFilter('file')}>
-            <File size={14} className="tree-icon" />
-            <span className="tree-label">{t('txt_file')}</span>
-          </button>
-        </div>
-      </aside>
-      )}
-
-      <section className="list-col">
-        <div className="list-head">
-          <input
-            className="search-input"
-            placeholder={t('txt_search_sends')}
-            value={search}
-            onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)}
-          />
-          <button type="button" className="btn btn-secondary small icon-only" disabled={busy || props.loading} onClick={() => void props.onRefresh()} aria-label={t('txt_refresh')} title={t('txt_refresh')}>
-            <RefreshCw size={14} className="btn-icon" />
-          </button>
-        </div>
-        <div className="toolbar actions">
-          {!isMobileLayout && (
-            <div className="send-type-chips" role="group" aria-label={t('txt_type')}>
-              {([['all', t('txt_all_sends')], ['text', t('txt_text')], ['file', t('txt_file')]] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`send-type-chip ${typeFilter === value ? 'active' : ''}`}
-                  aria-pressed={typeFilter === value}
-                  onClick={() => setTypeFilter(value)}
-                >
-                  {label}
-                </button>
-              ))}
+    <>
+      <div className={`vault-grid vault-explorer-grid vault-panes ${props.mobileLayout ? `mobile-panel-${selected ? 'detail' : 'list'}` : ''}`}>
+        <section className="item-list" aria-label={t('nav_sends')}>
+          {!props.mobileLayout && (
+            <div className="item-list-head">
+              <h2 className="item-list-title">{t('nav_sends')}</h2>
+              <span className="item-list-count">{shown.length}</span>
+              <span className="explorer-scope-spacer" />
+              <button type="button" className="explorer-icon-btn" disabled={props.loading} aria-label={t('txt_refresh')} title={t('txt_refresh')} onClick={() => void props.onRefresh()}>
+                <RefreshCw size={14} className={props.loading ? 'spin' : ''} />
+              </button>
+              {createButton}
             </div>
           )}
-          <button type="button" className="btn btn-danger small" disabled={!selectedCount || busy} onClick={() => void removeSelected()}>
-            <Trash2 size={14} className="btn-icon" /> {t('txt_delete_selected')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary small"
-            disabled={!filteredSends.length}
-            onClick={() => {
-              const map: Record<string, boolean> = {};
-              for (const send of filteredSends) map[send.id] = true;
-              setSelectedMap(map);
-            }}
-          >
-            <CheckCheck size={14} className="btn-icon" />
-            {t('txt_select_all')}
-          </button>
-          {!!selectedCount && (
-            <button type="button" className="btn btn-secondary small" onClick={() => setSelectedMap({})}>
-              <X size={14} className="btn-icon" />
-              {t('txt_cancel')}
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-primary small mobile-fab-trigger"
-            disabled={busy}
-            aria-label={t('txt_add')}
-            title={t('txt_add')}
-            onClick={startCreate}
-          >
-            <Plus size={14} className="btn-icon" />
-          </button>
-        </div>
-        <div className="list-panel">
-          {props.loading && !filteredSends.length && <LoadingState lines={6} compact />}
-          {filteredSends.map((send, index) => (
-            <div
-              key={send.id}
-              className={`list-item stagger-item stagger-delay-${Math.min(index, 10)} ${selectedId === send.id && mobilePanel !== 'list' ? 'active' : ''}`}
-              onClick={(event) => {
-                const target = event.target as HTMLElement;
-                if (target.closest('.row-check')) return;
-                setSelectedId(send.id);
-                setIsEditing(false);
-                setIsCreating(false);
-                setDraft(null);
-                setMobilePanel('detail');
-                setMobileSidebarOpen(false);
-              }}
-            >
+          <div className="item-list-search">
+            <div className="explorer-search">
+              <Search size={14} className="explorer-search-icon" aria-hidden="true" />
               <input
-                type="checkbox"
-                className="row-check"
-                checked={!!selectedMap[send.id]}
-                onClick={(event) => event.stopPropagation()}
-                onInput={(e) =>
-                  setSelectedMap((prev) => ({
-                    ...prev,
-                    [send.id]: (e.currentTarget as HTMLInputElement).checked,
-                  }))
-                }
+                className="explorer-search-input"
+                type="search"
+                placeholder={t('txt_search')}
+                aria-label={t('txt_search')}
+                value={search}
+                onInput={(event) => setSearch(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown' && shown.length) {
+                    event.preventDefault();
+                    listRef.current?.focus();
+                  }
+                }}
               />
-              <button
-                type="button"
-                className="row-main"
-                onClick={() => {
-                  setSelectedId(send.id);
-                  setIsEditing(false);
-                  setIsCreating(false);
-                  setDraft(null);
-                  setMobilePanel('detail');
-                  setMobileSidebarOpen(false);
-                }}
-              >
-                <div className="list-icon-wrap">
-                  <span className="list-icon-fallback">
-                    <SendIcon />
-                  </span>
-                </div>
-                <div className="list-text">
-                  <span className="list-title" title={send.decName || t('txt_no_name')}>{send.decName || t('txt_no_name')}</span>
-                  <span className="list-sub">
-                    {!!send.password && <><Lock size={12} className="inline-icon" /> </>}
-                    {Number(send.type) === 1 ? t('txt_file') : t('txt_text')} - {t('txt_accessed_count_times', { count: send.accessCount || 0 })}
-                  </span>
-                </div>
-              </button>
-            </div>
-          ))}
-          {!props.loading && !filteredSends.length && <div className="empty">{t('txt_no_sends')}</div>}
-        </div>
-      </section>
-
-      <section
-        className={`detail-col ${isMobileLayout ? `mobile-detail-sheet ${mobilePanel !== 'list' ? 'open' : ''}` : 'detail-pane'}`}
-        aria-hidden={isMobileLayout && mobilePanel === 'list'}
-      >
-        {!isMobileLayout && !isEditing && (mobilePanel === 'list' || !selectedSend) && (
-          <div className="detail-empty">
-            <div className="detail-empty-icon" aria-hidden="true"><SendIcon size={22} /></div>
-            <strong>{t('txt_select_a_send')}</strong>
-            <button type="button" className="btn btn-primary small" disabled={busy} onClick={startCreate}>
-              <Plus size={14} className="btn-icon" /> {t('txt_new_send')}
-            </button>
-          </div>
-        )}
-        {isMobileLayout && mobilePanel !== 'list' && (
-          <div className="mobile-panel-head">
-            <button
-              type="button"
-              className="btn btn-secondary small mobile-panel-back"
-              onClick={closeDetailPanel}
-            >
-              <ChevronLeft size={14} className="btn-icon" />
-              {t('txt_back')}
-            </button>
-          </div>
-        )}
-        {isEditing && draft && (
-          <div key={`send-editor-${draft.id || selectedSend?.id || 'new'}-${draft.type}`} className="detail-switch-stage">
-            <div className="card stagger-item stagger-delay-0">
-              <h3 className="detail-title">{isCreating ? t('txt_new_send') : t('txt_edit_send')}</h3>
-              {!!props.uploadingSendFileName && <div className="detail-sub">{sendUploadLabel}</div>}
-              <div className="field-grid">
-              <label className="field field-span-2">
-                <span>{t('txt_name')}</span>
-                <input className="input" value={draft.name} onInput={(e) => setDraft({ ...draft, name: (e.currentTarget as HTMLInputElement).value })} />
-              </label>
-              <label className="field field-span-2">
-                <span>{t('txt_type')}</span>
-                <div className="send-options">
-                  <label>
-                    <input
-                      type="radio"
-                      checked={draft.type === 'file'}
-                      disabled={!isCreating}
-                      onInput={() => setDraft({ ...draft, type: 'file' })}
-                    />
-                    {t('txt_file')}
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      checked={draft.type === 'text'}
-                      disabled={!isCreating}
-                      onInput={() => setDraft({ ...draft, type: 'text' })}
-                    />
-                    {t('txt_text')}
-                  </label>
-                </div>
-              </label>
-              {draft.type === 'file' ? (
-                <label className="field field-span-2">
-                  <span>{t('txt_file')}</span>
-                  <input className="input" type="file" onInput={(e) => setDraft({ ...draft, file: (e.currentTarget as HTMLInputElement).files?.[0] || null })} />
-                </label>
-              ) : (
-                <label className="field field-span-2">
-                  <span>{t('txt_text')}</span>
-                  <textarea className="input textarea" rows={8} value={draft.text} onInput={(e) => setDraft({ ...draft, text: (e.currentTarget as HTMLTextAreaElement).value })} />
-                </label>
+              {!!search && (
+                <button type="button" className="explorer-search-clear" aria-label={t('txt_clear_search')} title={t('txt_clear_search')} onClick={() => setSearch('')}>
+                  <X size={13} />
+                </button>
               )}
-              <label className="field">
-                <span>{t('txt_deletion_days')}</span>
-                <input className="input" type="number" min="1" max="31" value={draft.deletionDays} onInput={(e) => setDraft({ ...draft, deletionDays: (e.currentTarget as HTMLInputElement).value })} />
+            </div>
+          </div>
+
+          {checked.length > 0 ? (
+            <SelectionBar count={checked.length} onSelectAll={() => setCheckedIds(shown.map((send) => send.id))} onClear={() => setCheckedIds([])}>
+              <button type="button" className="explorer-icon-btn danger" title={t('txt_delete_selected')} aria-label={t('txt_delete_selected')} onClick={() => setPendingDelete(checked)}><Trash2 size={14} /></button>
+            </SelectionBar>
+          ) : (
+            <div className="item-list-filters">
+              <label>
+                <span>{t('txt_show')}</span>
+                <select value={typeFilter} onInput={(event) => setTypeFilter(event.currentTarget.value)}>
+                  <option value="">{t('txt_all_types')}</option>
+                  <option value="text">{t('txt_text')}</option>
+                  <option value="file">{t('txt_file')}</option>
+                </select>
               </label>
-              <label className="field">
-                <span>{t('txt_expiration_days_0_never')}</span>
-                <input className="input" type="number" min="0" max="3650" value={draft.expirationDays} onInput={(e) => setDraft({ ...draft, expirationDays: (e.currentTarget as HTMLInputElement).value })} />
-              </label>
-              <label className="field">
-                <span>{t('txt_max_access_count')}</span>
-                <input className="input" value={draft.maxAccessCount} onInput={(e) => setDraft({ ...draft, maxAccessCount: (e.currentTarget as HTMLInputElement).value })} />
-              </label>
-              <label className="field">
-                <span>{t('txt_password')}</span>
-                {draft.hasPassword ? (
-                  <div className="password-wrap">
-                    <input className="input" type="password" value="••••••••" disabled />
-                    {!isCreating && (
-                      <button type="button" className="password-toggle text-red-600 hover:text-red-700" onClick={() => setDraft({ ...draft, hasPassword: false, password: '' })} title={t('txt_remove')}>
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="password-wrap">
-                    <input className="input" type={showPassword ? 'text' : 'password'} value={draft.password} onInput={(e) => setDraft({ ...draft, password: (e.currentTarget as HTMLInputElement).value })} />
-                    <button type="button" className="password-toggle" onClick={() => setShowPassword((v) => !v)}>
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
+            </div>
+          )}
+
+          <div
+            ref={listRef}
+            className="item-list-body send-list"
+            role="listbox"
+            aria-label={t('nav_sends')}
+            aria-multiselectable="true"
+            aria-activedescendant={selected ? `send-row-${selected.id}` : undefined}
+            tabIndex={0}
+            onKeyDown={(event) => handleKeyDown(event as unknown as KeyboardEvent)}
+          >
+            {props.loading && !shown.length && <LoadingState lines={6} compact />}
+            {!props.loading && !shown.length && (
+              <div className="explorer-empty">
+                <strong>{props.sends.length ? t('txt_no_matching_items') : t('txt_no_sends')}</strong>
+                {!props.sends.length && (
+                  <button type="button" className="btn btn-secondary small" onClick={() => setEditing({ send: null })}>
+                    <Plus size={14} className="btn-icon" /> {t('txt_new_send')}
+                  </button>
                 )}
-              </label>
-              <label className="field field-span-2">
-                <span>{t('txt_notes')}</span>
-                <textarea className="input textarea" rows={5} value={draft.notes} onInput={(e) => setDraft({ ...draft, notes: (e.currentTarget as HTMLTextAreaElement).value })} />
-              </label>
-              <label className="field field-span-2">
-                <span>{t('txt_options')}</span>
-                <div className="send-options">
-                  <label><input type="checkbox" checked={draft.disabled} onInput={(e) => setDraft({ ...draft, disabled: (e.currentTarget as HTMLInputElement).checked })} /> {t('txt_disable_this_send')}</label>
-                  <label><input type="checkbox" checked={autoCopyLink} onInput={(e) => setAutoCopyLink((e.currentTarget as HTMLInputElement).checked)} /> {t('txt_auto_copy_link_after_save')}</label>
-                </div>
-              </label>
-              </div>
-              <div className="detail-actions">
-              <button type="button" className="btn btn-primary small" disabled={busy} onClick={() => void saveDraft()}>
-                <Save size={14} className="btn-icon" /> {t('txt_save')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary small"
-                disabled={busy}
-                onClick={() => {
-                  setIsEditing(false);
-                  setIsCreating(false);
-                  setDraft(null);
-                  setShowPassword(false);
-                  setMobilePanel(selectedSend && !isCreating ? 'detail' : 'list');
-                }}
-              >
-                <X size={14} className="btn-icon" /> {t('txt_cancel')}
-              </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {!isEditing && selectedSend && mobilePanel !== 'list' && (
-          <div key={`send-detail-${selectedSend.id}`} className="detail-switch-stage">
-            <div className="card stagger-item stagger-delay-1">
-              <h3 className="detail-title">{selectedSend.decName || t('txt_no_name')}</h3>
-              <div className="detail-sub">{Number(selectedSend.type) === 1 ? t('txt_file_send') : t('txt_text_send')}</div>
-            </div>
-
-            <div className="card stagger-item stagger-delay-2">
-              <h4>{t('txt_send_details')}</h4>
-              <div className="kv-line"><span>{t('txt_access_count')}</span><strong>{selectedSend.accessCount || 0}</strong></div>
-              <div className="kv-line"><span>{t('txt_deletion_date')}</span><strong>{formatSendDate(selectedSend.deletionDate)}</strong></div>
-              <div className="kv-line"><span>{t('txt_expiration_date')}</span><strong>{formatSendDate(selectedSend.expirationDate)}</strong></div>
-            </div>
-
-            <div className="card">
-              {Number(selectedSend.type) === 1 ? (
-                <>
-                  <h4>{t('txt_file')}</h4>
-                  <div className="kv-line"><span>{t('txt_file_name')}</span><strong>{selectedSend.file?.fileName || t('txt_encrypted_file_2')}</strong></div>
-                  <div className="kv-line"><span>{t('txt_file_size')}</span><strong>{selectedSend.file?.sizeName || t('txt_dash')}</strong></div>
-                </>
-              ) : (
-                <>
-                  <h4>{t('txt_text')}</h4>
-                  <div className="notes">{selectedSend.decText || ''}</div>
-                </>
-              )}
-            </div>
-
-            {!!(selectedSend.decNotes || '').trim() && (
-              <div className="card stagger-item stagger-delay-3">
-                <h4>{t('txt_notes')}</h4>
-                <div className="notes">{selectedSend.decNotes || ''}</div>
               </div>
             )}
+            {shown.map((send) => {
+              const name = send.decName || t('txt_no_name');
+              const isChecked = checkedIds.includes(send.id);
+              return (
+                <div
+                  key={send.id}
+                  id={`send-row-${send.id}`}
+                  role="option"
+                  aria-selected={send === selected || isChecked}
+                  className={`list-row ${send === selected ? 'active' : ''} ${isChecked ? 'checked' : ''}`}
+                  onClick={(event) => openRow(send, event as unknown as MouseEvent)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenu({ x: event.clientX, y: event.clientY, entries: menuEntries(send, true) });
+                  }}
+                >
+                  <RowIcon>{typeIcon(send, 16)}</RowIcon>
+                  <span className="list-row-text">
+                    <span className="list-row-name" title={name}>{name}</span>
+                    <span className="list-row-sub">{isFile(send) ? t('txt_file') : t('txt_text')} · {t('txt_access_count')}: {accessText(send)}</span>
+                  </span>
+                  <StatusTags send={send} />
+                  {!!send.password && <Lock size={13} className="list-row-envs" aria-label={t('txt_this_send_is_password_protected')} />}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className="explorer-row-more"
+                    aria-label={`${t('txt_more_actions')}: ${name}`}
+                    title={t('txt_more_actions')}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMenu(anchoredMenu(event as unknown as MouseEvent, menuEntries(send, true)));
+                    }}
+                  >
+                    <MoreHorizontal size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
-            <div className="detail-actions">
-              <div className="actions">
-                <button type="button" className="btn btn-secondary small" onClick={() => copyAccessUrl(selectedSend)}>
-                  <Copy size={14} className="btn-icon" /> {t('txt_copy_link')}
-                </button>
-                <button type="button" className="btn btn-secondary small" onClick={() => { setDraft(draftFromSend(selectedSend)); setIsCreating(false); setIsEditing(true); setShowPassword(false); }}>
-                  <Pencil size={14} className="btn-icon" /> {t('txt_edit')}
-                </button>
-              </div>
-              <button type="button" className="btn btn-danger small detail-delete-btn" disabled={busy} onClick={() => void removeSend(selectedSend)}>
-                <Trash2 size={14} className="btn-icon" /> {t('txt_delete')}
+        <section
+          className={`detail-col ${props.mobileLayout ? `mobile-detail-sheet ${selected ? 'open' : ''}` : 'detail-pane'}`}
+          aria-hidden={props.mobileLayout && !selected}
+        >
+          {props.mobileLayout && selected && (
+            <div className="mobile-panel-head">
+              <button type="button" className="btn btn-secondary small mobile-panel-back" onClick={() => setSelectedId('')}>
+                <ChevronLeft size={14} className="btn-icon" />
+                {t('txt_back')}
               </button>
             </div>
-          </div>
-        )}
-        {!isEditing && !selectedSend && props.loading && <LoadingState card lines={4} />}
-      </section>
-    </div>
+          )}
+          {selected ? (
+            <div key={selected.id} className="detail-switch-stage">
+              <div className="detail-doc">
+                <header className="detail-hero">
+                  <span className="detail-hero-icon" aria-hidden="true">{typeIcon(selected, 20)}</span>
+                  <div className="detail-hero-main">
+                    <h2 className="detail-hero-title">{selected.decName || t('txt_no_name')}</h2>
+                    <div className="detail-hero-meta">{isFile(selected) ? t('txt_file_send') : t('txt_text_send')} <StatusTags send={selected} /></div>
+                  </div>
+                  <div className="detail-toolbar" role="toolbar" aria-label={t('txt_more_actions')}>
+                    <button type="button" className="btn btn-primary small" onClick={() => copyLink(selected)}>
+                      <Link2 size={14} className="btn-icon" /> {t('txt_copy_link')}
+                    </button>
+                    <button type="button" className="btn btn-secondary small detail-edit" onClick={() => setEditing({ send: selected })}>{t('txt_edit')}</button>
+                    <button type="button" className="explorer-icon-btn" title={t('txt_more_actions')} aria-label={t('txt_more_actions')} aria-haspopup="menu" onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, menuEntries(selected, false)))}>
+                      <MoreHorizontal size={17} />
+                    </button>
+                  </div>
+                </header>
+
+                <section className="detail-card" aria-label={isFile(selected) ? t('txt_file') : t('txt_text')}>
+                  {isFile(selected) ? (
+                    <>
+                      <DetailField label={t('txt_file_name')} value={selected.file?.fileName || t('txt_encrypted_file_2')} copy={false} />
+                      <DetailField label={t('txt_file_size')} value={selected.file?.sizeName || ''} copy={false} />
+                    </>
+                  ) : <DetailField label={t('txt_text')} value={selected.decText || ''} multiline />}
+                  <DetailField label={t('txt_notes')} value={selected.decNotes || ''} multiline />
+                </section>
+                <section className="detail-card" aria-label={t('txt_send_details')}>
+                  <DetailField label={t('txt_access_count')} value={accessText(selected)} copy={false} />
+                  <DetailField label={t('txt_expiration_date')} value={selected.expirationDate ? formatSettingsDate(selected.expirationDate) : ''} copy={false} />
+                  <DetailField label={t('txt_deletion_date')} value={formatSettingsDate(selected.deletionDate)} copy={false} />
+                  {!!selected.password && <DetailField label={t('txt_password')} value={t('txt_this_send_is_password_protected')} copy={false} />}
+                </section>
+              </div>
+            </div>
+          ) : !props.mobileLayout && (
+            <div className="detail-empty">
+              <div className="detail-empty-icon" aria-hidden="true"><SendIcon size={22} /></div>
+              <strong>{t('txt_select_a_send')}</strong>
+              <button type="button" className="btn btn-primary small" onClick={() => setEditing({ send: null })}>
+                <Plus size={14} className="btn-icon" /> {t('txt_new_send')}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {props.mobileLayout && topbarSlot ? createPortal(createButton, topbarSlot) : null}
+      {menu && <PopoverMenu {...menu} onClose={() => setMenu(null)} />}
+      {editing && (
+        <SendEditor
+          send={editing.send}
+          uploadLabel={uploadLabel}
+          onSave={(draft, autoCopyLink) => (editing.send ? props.onUpdate(editing.send, draft, autoCopyLink) : props.onCreate(draft, autoCopyLink))}
+          onClose={() => setEditing(null)}
+        />
+      )}
+      <ConfirmDialog
+        open={pendingDelete.length > 0}
+        title={pendingDelete.length > 1 ? t('txt_delete_selected_items') : t('txt_delete')}
+        message={pendingDelete.length > 1
+          ? t('txt_are_you_sure_you_want_to_delete_count_selected_items', { count: pendingDelete.length })
+          : t('txt_delete_send_confirm', { name: pendingDelete[0]?.decName || t('txt_no_name') })}
+        danger
+        confirmDisabled={busy}
+        cancelDisabled={busy}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete([])}
+      />
+    </>
   );
 }

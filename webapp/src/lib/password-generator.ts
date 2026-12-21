@@ -269,3 +269,19 @@ export function estimateStrength(mode: GeneratorMode, value: string, passphraseW
   }
   return Math.min(4, Math.max(1, Math.floor(value.length / 5)));
 }
+
+export const GENERATOR_SETTINGS_KEY = 'keyfold.passwordGenerator.settings.v2';
+
+// The options last used on the generator page.
+export function readGeneratorSettings(): GeneratorSettings {
+  try {
+    const current = localStorage.getItem(GENERATOR_SETTINGS_KEY);
+    if (current) return normalizeGeneratorSettings(JSON.parse(current));
+
+    // Preserve compatible options for users upgrading from the original generator.
+    const legacy = JSON.parse(localStorage.getItem('keyfold.passwordGenerator.settings.v1') || '{}');
+    return normalizeGeneratorSettings(legacy);
+  } catch {
+    return defaultGeneratorSettings;
+  }
+}

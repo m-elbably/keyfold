@@ -3,17 +3,13 @@ import { createPortal } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   Archive,
-  ArrowUpDown,
   Check,
-  CheckCheck,
-  ChevronDown,
   Clipboard,
   Clock3,
-  Copy,
+  ChevronRight,
   FolderInput,
-  FolderPlus,
-  FolderTree,
   KeyRound,
+  Layers,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -29,6 +25,7 @@ import {
 import LoadingState from '@/components/LoadingState';
 import type { Cipher, Folder } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import { buildVaultList, type VaultListItem } from '@/lib/vault-list';
 import {
   copyToClipboard,
   CreateTypeIcon,
@@ -38,6 +35,7 @@ import {
   VaultListIcon,
   type DuplicateDetectionMode,
   type SidebarFilter,
+  cipherTypeKey,
   type VaultSortMode,
 } from '@/components/vault/vault-page-helpers';
 import {
@@ -48,6 +46,8 @@ import {
   DRAG_TYPE,
   explorerDrag,
   PopoverMenu,
+  RowIcon,
+  SelectionBar,
   type MenuEntry,
   type MenuState,
 } from '@/components/vault/explorer-shared';
@@ -57,6 +57,12 @@ interface VaultItemListProps {
   loading: boolean;
   error: string;
   title: string;
+  folders: Folder[];
+  // Full path of the folder being viewed, '' outside a folder.
+  scopePath: string;
+  typeFilter: string;
+  onTypeFilterChange: (value: string) => void;
+  onSelectFolder: (folderId: string) => void;
   filteredCiphers: Cipher[];
   searchInput: string;
   sortMode: VaultSortMode;
@@ -67,9 +73,7 @@ interface VaultItemListProps {
   selectedMap: Record<string, boolean>;
   selectedCount: number;
   isMobileLayout: boolean;
-  mobileFabVisible: boolean;
   searchInputRef: RefObject<HTMLInputElement>;
-  onOpenNav: () => void;
   onSearchInput: (value: string) => void;
   onClearSearch: () => void;
   onSearchCompositionStart: () => void;
@@ -78,10 +82,10 @@ interface VaultItemListProps {
   onDuplicateModeChange: (value: DuplicateDetectionMode) => void;
   onSyncVault: () => void;
   onSetSelection: (map: Record<string, boolean>) => void;
-  onSelectCipher: (cipherId: string) => void;
+  onSelectCipher: (cipherId: string, asEnvironments?: boolean) => void;
   onEditCipher: (cipherId: string) => void;
   onStartCreate: (type: number, folderId?: string | null) => void;
-  onOpenCreateFolder: (parent?: Folder) => void;
+  onEditEnvironments: (cipherId: string) => void;
   onArchiveCipher: (cipher: Cipher) => void;
   onDeleteCipher: (cipher: Cipher) => void;
   onOpenMoveSelected: () => void;
@@ -94,10 +98,14 @@ interface VaultItemListProps {
   listSubtitle: (cipher: Cipher) => string;
 }
 
-// The middle pane: the items of the scope picked in the folder tree, searchable and sortable.
+const memberIds = (item: VaultListItem): string[] => (item.environments.length ? item.environments.map((env) => env.cipher.id) : [item.cipher.id]);
+
+// The middle pane: the items of the scope picked in the sidebar, searchable and sortable.
+// Environments of one secret take a single row.
 export default function VaultItemList(props: VaultItemListProps) {
-  const rowHeight = props.isMobileLayout ? 56 : 48;
-  const overscan = 12;
+  const itemHeight = props.isMobileLayout ? 60 : 54;
+  const headingHeight = 32;
+  const overscan = 600;
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(600);
@@ -105,11 +113,27 @@ export default function VaultItemList(props: VaultItemListProps) {
   const [anchorId, setAnchorId] = useState('');
   const [menu, setMenu] = useState<MenuState | null>(null);
 
-  const items = props.filteredCiphers;
-  const indexById = useMemo(() => new Map(items.map((item, index) => [item.id, index])), [items]);
   const kind = props.sidebarFilter.kind;
   const scopedFolderId = props.sidebarFilter.kind === 'folder' ? props.sidebarFilter.folderId : undefined;
   const readOnlyScope = kind === 'archive' || kind === 'trash' || kind === 'duplicates';
+  const list = useMemo(() => buildVaultList(props.filteredCiphers, props.folders, {
+    // Search results stay in one flat list, best read top to bottom.
+    grouping: props.searchInput ? 'none' : kind === 'all' ? 'favorites' : props.scopePath ? 'folders' : 'none',
+    scopePath: props.scopePath,
+    mergeEnvironments: !readOnlyScope,
+    labels: { favorites: t('txt_favorites'), others: t('txt_everything_else') },
+    itemHeight,
+    headingHeight,
+  }), [props.filteredCiphers, props.folders, props.scopePath, !props.searchInput, kind, readOnlyScope, itemHeight]);
+  const { items } = list;
+  // Every environment of a merged row leads to that row.
+  const indexById = useMemo(() => new Map(items.flatMap((item, index) => memberIds(item).map((id) => [id, index] as const))), [items]);
+  const topByIndex = useMemo(() => list.rows.flatMap((row) => (row.kind === 'item' ? [row.top] : [])), [list]);
+  const focusIndex = indexById.get(focusId) ?? -1;
+  const activeIndex = indexById.get(props.selectedCipherId) ?? -1;
+  // The phone title bar holds the create button.
+  const [topbarSlot, setTopbarSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setTopbarSlot(document.getElementById('topbar-create')), [props.isMobileLayout]);
 
   useEffect(() => {
     const node = bodyRef.current;
@@ -124,58 +148,84 @@ export default function VaultItemList(props: VaultItemListProps) {
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollTop(0);
-  }, [props.sidebarFilter, props.searchInput]);
+  }, [props.sidebarFilter, props.searchInput, props.typeFilter]);
 
   useEffect(() => {
     if (props.selectedCipherId) setFocusId(props.selectedCipherId);
   }, [props.selectedCipherId]);
 
-  const start = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
-  const end = Math.min(items.length, Math.ceil((scrollTop + viewportHeight) / rowHeight) + overscan);
+  const visibleRows = list.rows.filter((row) => row.top + itemHeight > scrollTop - overscan && row.top < scrollTop + viewportHeight + overscan);
 
   function scrollRowIntoView(index: number): void {
     const node = bodyRef.current;
     if (!node) return;
-    const top = index * rowHeight;
+    const top = topByIndex[index];
     if (top < node.scrollTop) node.scrollTop = top;
-    else if (top + rowHeight > node.scrollTop + node.clientHeight) node.scrollTop = top + rowHeight - node.clientHeight;
+    else if (top + itemHeight > node.scrollTop + node.clientHeight) node.scrollTop = top + itemHeight - node.clientHeight;
   }
 
   function selectedIds(): string[] {
     return Object.keys(props.selectedMap).filter((id) => props.selectedMap[id]);
   }
 
-  function handleRowClick(item: Cipher, event: MouseEvent): void {
-    const id = item.id;
+  const allSelected = () => Object.fromEntries(props.filteredCiphers.map((cipher) => [cipher.id, true]));
+
+  function handleRowClick(item: VaultListItem, event: MouseEvent): void {
+    const id = item.cipher.id;
+    const ids = memberIds(item);
     setFocusId(id);
     if (event.shiftKey && anchorId) {
       const from = indexById.get(anchorId);
       const to = indexById.get(id);
       if (from !== undefined && to !== undefined) {
         const map: Record<string, boolean> = { ...props.selectedMap };
-        for (let i = Math.min(from, to); i <= Math.max(from, to); i++) map[items[i].id] = true;
+        for (let i = Math.min(from, to); i <= Math.max(from, to); i++) for (const member of memberIds(items[i])) map[member] = true;
         props.onSetSelection(map);
         return;
       }
     }
-    if (event.metaKey || event.ctrlKey || props.selectedCount > 0) {
+    // On desktop the row's icon is its checkbox. On phones it opens the item like the rest of the row.
+    const onIcon = !props.isMobileLayout && !!(event.target as HTMLElement).closest('.list-row-icon');
+    if (event.metaKey || event.ctrlKey || onIcon || props.selectedCount > 0) {
       const map = { ...props.selectedMap };
-      if (map[id]) delete map[id];
-      else map[id] = true;
+      const checked = ids.every((member) => map[member]);
+      for (const member of ids) {
+        if (checked) delete map[member];
+        else map[member] = true;
+      }
       // Ctrl-clicking with nothing checked yet starts from the open item.
-      if (!props.selectedCount && props.selectedCipherId && props.selectedCipherId !== id) map[props.selectedCipherId] = true;
+      if (!onIcon && !props.selectedCount && props.selectedCipherId && !ids.includes(props.selectedCipherId)) map[props.selectedCipherId] = true;
       props.onSetSelection(map);
       setAnchorId(id);
       return;
     }
     setAnchorId(id);
-    props.onSelectCipher(id);
+    props.onSelectCipher(id, ids.length > 1);
+  }
+
+  // Environments are archived and deleted together, through the bulk dialogs.
+  function selectAnd(item: VaultListItem, action: () => void): void {
+    props.onSetSelection(Object.fromEntries(memberIds(item).map((id) => [id, true])));
+    action();
   }
 
   const createTypeOptions = getCreateTypeOptions();
 
-  function openItemMenu(cipher: Cipher, x: number, y: number): void {
+  function openItemMenu(item: VaultListItem, x: number, y: number): void {
+    const { cipher } = item;
     setFocusId(cipher.id);
+    if (item.environments.length) {
+      setMenu({
+        x,
+        y,
+        entries: [
+          { label: t('txt_edit'), icon: <Pencil size={15} />, group: 'edit', onSelect: () => props.onEditEnvironments(cipher.id) },
+          { label: t('txt_archive'), icon: <Archive size={15} />, group: 'organize', onSelect: () => selectAnd(item, props.onOpenBulkArchive) },
+          { label: t('txt_delete'), icon: <Trash2 size={15} />, danger: true, group: 'delete', onSelect: () => selectAnd(item, props.onOpenBulkDelete) },
+        ],
+      });
+      return;
+    }
     const isDeleted = !!cipher.deletedDate;
     const canCopySecrets = canQuickCopySecrets(cipher);
     const entries: MenuEntry[] = [];
@@ -191,7 +241,7 @@ export default function VaultItemList(props: VaultItemListProps) {
       entries.push({ label: t('txt_copy_code'), icon: <Clock3 size={15} />, group: 'copy', onSelect: () => void currentTotpCode(cipher).then(copyToClipboard) });
     }
     if (!isDeleted && !cipher.archivedDate) {
-      entries.push({ label: t('txt_move'), icon: <FolderInput size={15} />, group: 'organize', onSelect: () => { props.onSetSelection({ [cipher.id]: true }); props.onOpenMoveSelected(); } });
+      entries.push({ label: t('txt_move'), icon: <FolderInput size={15} />, group: 'organize', onSelect: () => selectAnd(item, props.onOpenMoveSelected) });
       entries.push({ label: t('txt_archive'), icon: <Archive size={15} />, group: 'organize', onSelect: () => props.onArchiveCipher(cipher) });
     }
     entries.push({
@@ -204,14 +254,16 @@ export default function VaultItemList(props: VaultItemListProps) {
     setMenu({ x, y, entries });
   }
 
-  // Rows drag onto folders in the tree; a checked row drags the whole selection.
-  function handleDragStart(item: Cipher, event: DragEvent): void {
-    if (readOnlyScope || props.busy) {
+  // Rows drag onto folders in the tree; a checked row drags the whole selection. Dropping
+  // environments into one folder would merge them, so an unchecked merged row stays put.
+  function handleDragStart(item: VaultListItem, event: DragEvent): void {
+    const { id } = item.cipher;
+    if (readOnlyScope || props.busy || (item.environments.length && !props.selectedMap[id])) {
       event.preventDefault();
       return;
     }
-    explorerDrag.current = { kind: 'items', ids: props.selectedMap[item.id] ? selectedIds() : [item.id] };
-    event.dataTransfer?.setData(DRAG_TYPE, item.id);
+    explorerDrag.current = { kind: 'items', ids: props.selectedMap[id] ? selectedIds() : [id] };
+    event.dataTransfer?.setData(DRAG_TYPE, id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 
@@ -224,14 +276,15 @@ export default function VaultItemList(props: VaultItemListProps) {
   // Arrow keys move through the list and open the item, like a mail client.
   function handleKeyDown(event: KeyboardEvent): void {
     if (!items.length) return;
-    const current = indexById.get(focusId) ?? -1;
+    const current = focusIndex;
     const item = current >= 0 ? items[current] : null;
     const moveTo = (index: number) => {
-      const next = items[Math.max(0, Math.min(items.length - 1, index))];
-      setFocusId(next.id);
-      setAnchorId(next.id);
-      scrollRowIntoView(indexById.get(next.id) || 0);
-      if (!props.selectedCount) props.onSelectCipher(next.id);
+      const target = Math.max(0, Math.min(items.length - 1, index));
+      const next = items[target];
+      setFocusId(next.cipher.id);
+      setAnchorId(next.cipher.id);
+      scrollRowIntoView(target);
+      if (!props.selectedCount) props.onSelectCipher(next.cipher.id, next.environments.length > 1);
     };
     switch (event.key) {
       case 'ArrowDown':
@@ -257,19 +310,21 @@ export default function VaultItemList(props: VaultItemListProps) {
         handleRowClick(item, event as unknown as MouseEvent);
         break;
       case 'F2':
-        if (!item || item.deletedDate) break;
+        if (!item || item.cipher.deletedDate) break;
         event.preventDefault();
-        props.onEditCipher(item.id);
+        if (item.environments.length) props.onEditEnvironments(item.cipher.id);
+        else props.onEditCipher(item.cipher.id);
         break;
       case 'Delete':
         if (!item) break;
         event.preventDefault();
-        props.onDeleteCipher(item);
+        if (item.environments.length) selectAnd(item, props.onOpenBulkDelete);
+        else props.onDeleteCipher(item.cipher);
         break;
       case 'a':
         if (!(event.metaKey || event.ctrlKey)) break;
         event.preventDefault();
-        props.onSetSelection(Object.fromEntries(items.map((entry) => [entry.id, true])));
+        props.onSetSelection(allSelected());
         break;
       case 'Escape':
         if (!props.selectedCount) break;
@@ -279,7 +334,7 @@ export default function VaultItemList(props: VaultItemListProps) {
       case 'ContextMenu': {
         if (!item) break;
         event.preventDefault();
-        const rect = document.getElementById(`list-row-${item.id}`)?.getBoundingClientRect();
+        const rect = document.getElementById(`list-row-${item.cipher.id}`)?.getBoundingClientRect();
         openItemMenu(item, rect ? rect.left + 24 : 100, rect ? rect.bottom : 100);
         break;
       }
@@ -291,68 +346,47 @@ export default function VaultItemList(props: VaultItemListProps) {
   const createButton = (
     <button
       type="button"
-      className={`btn btn-primary small explorer-create ${props.isMobileLayout ? 'mobile-fab-trigger' : ''}`}
+      className={props.isMobileLayout ? 'topbar-btn topbar-create' : 'btn btn-primary small explorer-create'}
       aria-label={t('txt_add')}
       title={t('txt_add')}
       aria-haspopup="menu"
-      onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, [
-        // New items land in the folder being viewed.
-        ...createTypeOptions.map((option) => ({ label: option.label, icon: <CreateTypeIcon type={option.type} />, group: 'item', onSelect: () => props.onStartCreate(option.type, scopedFolderId) })),
-        { label: t('txt_create_folder'), icon: <FolderPlus size={15} />, group: 'folder', onSelect: () => props.onOpenCreateFolder() },
-      ]))}
+      // New items land in the folder being viewed.
+      onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, createTypeOptions.map((option) => ({ label: option.label, icon: <CreateTypeIcon type={option.type} />, onSelect: () => props.onStartCreate(option.type, scopedFolderId) }))))}
     >
-      <Plus size={15} className="btn-icon" />
+      <Plus size={props.isMobileLayout ? 21 : 15} className="btn-icon" />
       {!props.isMobileLayout && <span>{t('txt_new')}</span>}
     </button>
   );
 
+  // The folders above the one being viewed, each a step back up.
+  const parents = props.scopePath.split('/').slice(0, -1).map((label, index, parts) => {
+    const path = parts.slice(0, index + 1).join('/');
+    return { label, folder: props.folders.find((folder) => (folder.decName || folder.name) === path) };
+  });
+
   return (
     <section className="item-list" aria-label={props.title}>
-      <div className="item-list-head">
-        {props.isMobileLayout && (
-          <button type="button" className="explorer-icon-btn" aria-label={t('txt_folders')} title={t('txt_folders')} onClick={props.onOpenNav}>
-            <FolderTree size={16} />
+      {parents.length > 0 && (
+        <nav className="item-list-crumbs" aria-label={t('txt_folders')}>
+          {parents.map(({ label, folder }) => (
+            <span key={label}>
+              {folder ? <button type="button" onClick={() => props.onSelectFolder(folder.id)}>{label}</button> : label}
+              <ChevronRight size={12} aria-hidden="true" />
+            </span>
+          ))}
+        </nav>
+      )}
+      {!props.isMobileLayout && (
+        <div className="item-list-head">
+          <h2 className="item-list-title" title={props.title}>{props.title}</h2>
+          <span className="item-list-count">{props.filteredCiphers.length}</span>
+          <span className="explorer-scope-spacer" />
+          <button type="button" className="explorer-icon-btn" aria-label={t('txt_sync_vault')} title={t('txt_sync_vault')} disabled={props.busy || props.loading} onClick={props.onSyncVault}>
+            <RefreshCw size={14} className={props.loading ? 'spin' : ''} />
           </button>
-        )}
-        <h2 className="item-list-title" title={props.title}>{props.title}</h2>
-        <span className="item-list-count">{items.length}</span>
-        <span className="explorer-scope-spacer" />
-        {kind === 'duplicates' ? (
-          <button
-            type="button"
-            className="explorer-icon-btn"
-            aria-label={t('txt_duplicate_detection_mode')}
-            title={t('txt_duplicate_detection_mode')}
-            onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, getDuplicateDetectionOptions().map((option) => ({
-              label: option.label,
-              icon: <Copy size={15} />,
-              checked: props.duplicateMode === option.value,
-              onSelect: () => props.onDuplicateModeChange(option.value),
-            }))))}
-          >
-            <ChevronDown size={14} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="explorer-icon-btn"
-            aria-label={t('txt_sort')}
-            title={t('txt_sort')}
-            onClick={(event) => setMenu(anchoredMenu(event as unknown as MouseEvent, getVaultSortOptions().map((option) => ({
-              label: option.label,
-              icon: <ArrowUpDown size={15} />,
-              checked: props.sortMode === option.value,
-              onSelect: () => props.onSelectSortMode(option.value),
-            }))))}
-          >
-            <ArrowUpDown size={14} />
-          </button>
-        )}
-        <button type="button" className="explorer-icon-btn" aria-label={t('txt_sync_vault')} title={t('txt_sync_vault')} disabled={props.busy || props.loading} onClick={props.onSyncVault}>
-          <RefreshCw size={14} className={props.loading ? 'spin' : ''} />
-        </button>
-        {!props.isMobileLayout && createButton}
-      </div>
+          {createButton}
+        </div>
+      )}
 
       <div className="item-list-search">
         <div className="explorer-search">
@@ -374,7 +408,7 @@ export default function VaultItemList(props: VaultItemListProps) {
               } else if (e.key === 'ArrowDown' && items.length) {
                 e.preventDefault();
                 bodyRef.current?.focus();
-                setFocusId(items[0].id);
+                setFocusId(items[0].cipher.id);
               }
             }}
           />
@@ -387,10 +421,35 @@ export default function VaultItemList(props: VaultItemListProps) {
         </div>
       </div>
 
+      {!props.selectedCount && (
+        <div className="item-list-filters">
+          <label>
+            <span>{t('txt_show')}</span>
+            <select value={props.typeFilter} onInput={(event) => props.onTypeFilterChange(event.currentTarget.value)}>
+              <option value="">{t('txt_all_types')}</option>
+              {createTypeOptions.map((option) => <option key={option.type} value={cipherTypeKey(option.type)}>{option.label}</option>)}
+            </select>
+          </label>
+          {kind === 'duplicates' ? (
+            <label>
+              <span>{t('txt_duplicate_detection_mode')}</span>
+              <select value={props.duplicateMode} onInput={(event) => props.onDuplicateModeChange(event.currentTarget.value as DuplicateDetectionMode)}>
+                {getDuplicateDetectionOptions().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          ) : (
+            <label>
+              <span>{t('txt_sort')}</span>
+              <select value={props.sortMode} onInput={(event) => props.onSelectSortMode(event.currentTarget.value as VaultSortMode)}>
+                {getVaultSortOptions().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
       {props.selectedCount > 0 && (
-        <div className="explorer-bulk" role="toolbar" aria-label={t('txt_selected_count', { count: props.selectedCount })}>
-          <span className="explorer-bulk-count">{t('txt_selected_count', { count: props.selectedCount })}</span>
-          <span className="explorer-scope-spacer" />
+        <SelectionBar count={props.selectedCount} onSelectAll={() => props.onSetSelection(allSelected())} onClear={() => props.onSetSelection({})}>
           {kind === 'trash' && (
             <button type="button" className="explorer-icon-btn" title={t('txt_restore')} aria-label={t('txt_restore')} disabled={props.busy} onClick={props.onBulkRestore}><RefreshCw size={14} /></button>
           )}
@@ -407,12 +466,10 @@ export default function VaultItemList(props: VaultItemListProps) {
             <button type="button" className="explorer-icon-btn" title={t('txt_compare_items')} aria-label={t('txt_compare_items')} onClick={props.onCompareSelected}><Columns3 size={14} /></button>
           )}
           <button type="button" className="explorer-icon-btn danger" title={kind === 'trash' ? t('txt_delete_permanently') : t('txt_delete_selected')} aria-label={t('txt_delete_selected')} disabled={props.busy} onClick={props.onOpenBulkDelete}><Trash2 size={14} /></button>
-          <button type="button" className="explorer-icon-btn" title={t('txt_select_all')} aria-label={t('txt_select_all')} onClick={() => props.onSetSelection(Object.fromEntries(items.map((item) => [item.id, true])))}><CheckCheck size={14} /></button>
-          <button type="button" className="explorer-icon-btn" title={t('txt_cancel')} aria-label={t('txt_cancel')} onClick={() => props.onSetSelection({})}><X size={14} /></button>
-        </div>
+        </SelectionBar>
       )}
       {kind === 'duplicates' && !props.selectedCount && items.length > 0 && (
-        <div className="explorer-bulk">
+        <div className="item-list-filters">
           <span className="explorer-scope-spacer" />
           <button type="button" className="btn btn-secondary small" onClick={props.onSelectDuplicates}>
             <Check size={14} className="btn-icon" /> {t('txt_select_duplicate_items')}
@@ -426,11 +483,11 @@ export default function VaultItemList(props: VaultItemListProps) {
         role="listbox"
         aria-label={props.title}
         aria-multiselectable="true"
-        aria-activedescendant={focusId && indexById.has(focusId) ? `list-row-${focusId}` : undefined}
+        aria-activedescendant={focusIndex >= 0 ? `list-row-${items[focusIndex].cipher.id}` : undefined}
         tabIndex={0}
         onKeyDown={(event) => handleKeyDown(event as unknown as KeyboardEvent)}
         onFocus={() => {
-          if (!focusId && items.length) setFocusId(items[0].id);
+          if (!focusId && items.length) setFocusId(items[0].cipher.id);
         }}
         onScroll={(event) => setScrollTop((event.currentTarget as HTMLDivElement).scrollTop)}
       >
@@ -452,82 +509,84 @@ export default function VaultItemList(props: VaultItemListProps) {
           </div>
         )}
         {!!items.length && (
-          <div style={{ height: `${items.length * rowHeight}px`, position: 'relative' }}>
-            <div style={{ transform: `translateY(${start * rowHeight}px)` }}>
-              {items.slice(start, end).map((item) => {
-                const groupIndex = kind === 'duplicates' ? props.duplicateGroupIndexById.get(item.id) ?? null : null;
-                const hue = groupIndex === null ? null : (groupIndex * 137.508) % 360;
-                const subtitle = props.listSubtitle(item);
-                const name = item.decName || t('txt_no_name');
-                const checked = !!props.selectedMap[item.id];
-                return (
-                  <div
-                    key={item.id}
-                    id={`list-row-${item.id}`}
-                    role="option"
-                    aria-selected={item.id === props.selectedCipherId || checked}
-                    className={[
-                      'list-row',
-                      item.id === props.selectedCipherId ? 'active' : '',
-                      checked ? 'checked' : '',
-                      item.id === focusId ? 'focused' : '',
-                      hue === null ? '' : 'duplicate-group-item',
-                    ].join(' ')}
-                    style={hue === null ? undefined : { '--duplicate-group-hue': `${hue}deg` }}
-                    draggable={!readOnlyScope}
-                    onClick={(event) => handleRowClick(item, event as unknown as MouseEvent)}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      openItemMenu(item, event.clientX, event.clientY);
+          <div style={{ height: `${list.height}px`, position: 'relative' }}>
+            {visibleRows.map((row) => {
+              if (row.kind === 'heading') {
+                return <div key={row.key} role="presentation" className="list-heading" style={{ top: `${row.top}px`, height: `${headingHeight}px` }}>{row.label}</div>;
+              }
+              const item = row.cipher;
+              const merged = row.environments.length > 0;
+              const groupIndex = kind === 'duplicates' ? props.duplicateGroupIndexById.get(item.id) ?? null : null;
+              const hue = groupIndex === null ? null : (groupIndex * 137.508) % 360;
+              const subtitle = merged ? row.environments.map((env) => env.label).join(', ') : props.listSubtitle(item);
+              const name = item.decName || t('txt_no_name');
+              const checked = memberIds(row).every((id) => props.selectedMap[id]);
+              return (
+                <div
+                  key={row.key}
+                  id={`list-row-${item.id}`}
+                  role="option"
+                  aria-selected={row.index === activeIndex || checked}
+                  className={[
+                    'list-row',
+                    row.index === activeIndex ? 'active' : '',
+                    checked ? 'checked' : '',
+                    row.index === focusIndex ? 'focused' : '',
+                    hue === null ? '' : 'duplicate-group-item',
+                  ].join(' ')}
+                  style={{ top: `${row.top}px`, height: `${itemHeight}px`, ...(hue === null ? {} : { '--duplicate-group-hue': `${hue}deg` }) }}
+                  draggable={!readOnlyScope}
+                  onClick={(event) => handleRowClick(row, event as unknown as MouseEvent)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    openItemMenu(row, event.clientX, event.clientY);
+                  }}
+                  onDragStart={(event) => handleDragStart(row, event as unknown as DragEvent)}
+                >
+                  <RowIcon className={Number(item.type || 1) === 3 ? 'card-list-icon-wrap' : ''}>
+                    <VaultListIcon cipher={item} />
+                  </RowIcon>
+                  <span className="list-row-text">
+                    <span className="list-row-name" title={name}>{name}</span>
+                    {!!subtitle && <span className="list-row-sub" title={subtitle}>{subtitle}</span>}
+                  </span>
+                  {merged && <Layers size={14} className="list-row-envs" aria-label={t('txt_environments')} />}
+                  {item.favorite && kind !== 'all' && kind !== 'favorite' && <Star size={12} className="explorer-fav" aria-label={t('txt_favorite')} />}
+                  {!props.isMobileLayout && !merged && (
+                    <span className="list-row-quick">
+                      {!!item.login?.decUsername && (
+                        <CopyIconButton tabIndex={-1} label={t('txt_copy_username')} icon={<User size={14} />} getValue={() => item.login?.decUsername || ''} />
+                      )}
+                      {canQuickCopySecrets(item) && !!item.login?.decPassword && (
+                        <CopyIconButton tabIndex={-1} label={t('txt_copy_password')} icon={<KeyRound size={14} />} getValue={() => item.login?.decPassword || ''} />
+                      )}
+                      {canQuickCopySecrets(item) && !!item.login?.decTotp && (
+                        <CopyIconButton tabIndex={-1} label={t('txt_copy_code')} icon={<Clock3 size={14} />} getValue={() => currentTotpCode(item)} />
+                      )}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className="explorer-row-more"
+                    aria-label={t('txt_more_actions')}
+                    title={t('txt_more_actions')}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                      openItemMenu(row, rect.left, rect.bottom + 4);
                     }}
-                    onDragStart={(event) => handleDragStart(item, event as unknown as DragEvent)}
                   >
-                    <span className={`list-row-icon ${Number(item.type || 1) === 3 ? 'card-list-icon-wrap' : ''}`}>
-                      <VaultListIcon cipher={item} />
-                    </span>
-                    <span className="list-row-text">
-                      <span className="list-row-name" title={name}>{name}</span>
-                      {!!subtitle && <span className="list-row-sub" title={subtitle}>{subtitle}</span>}
-                    </span>
-                    {item.favorite && <Star size={12} className="explorer-fav" aria-label={t('txt_favorite')} />}
-                    {!props.isMobileLayout && (
-                      <span className="list-row-quick">
-                        {!!item.login?.decUsername && (
-                          <CopyIconButton tabIndex={-1} label={t('txt_copy_username')} icon={<User size={14} />} getValue={() => item.login?.decUsername || ''} />
-                        )}
-                        {canQuickCopySecrets(item) && !!item.login?.decPassword && (
-                          <CopyIconButton tabIndex={-1} label={t('txt_copy_password')} icon={<KeyRound size={14} />} getValue={() => item.login?.decPassword || ''} />
-                        )}
-                        {canQuickCopySecrets(item) && !!item.login?.decTotp && (
-                          <CopyIconButton tabIndex={-1} label={t('txt_copy_code')} icon={<Clock3 size={14} />} getValue={() => currentTotpCode(item)} />
-                        )}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      className="explorer-row-more"
-                      aria-label={t('txt_more_actions')}
-                      title={t('txt_more_actions')}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-                        openItemMenu(item, rect.left, rect.bottom + 4);
-                      }}
-                    >
-                      <MoreHorizontal size={15} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                    <MoreHorizontal size={15} />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {props.isMobileLayout && props.mobileFabVisible && !props.selectedCount && typeof document !== 'undefined'
-        ? createPortal(<div className="mobile-fab-wrap">{createButton}</div>, document.body)
-        : null}
+      {props.isMobileLayout && topbarSlot ? createPortal(createButton, topbarSlot) : null}
       {menu && <PopoverMenu {...menu} onClose={() => setMenu(null)} />}
     </section>
   );

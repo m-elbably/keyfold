@@ -122,6 +122,9 @@ const APP_ROUTE_PATHS = [
   '/backup',
   '/settings',
   SETTINGS_ACCOUNT_ROUTE,
+  `${SETTINGS_ACCOUNT_ROUTE}/two-step`,
+  `${SETTINGS_ACCOUNT_ROUTE}/browser`,
+  `${SETTINGS_ACCOUNT_ROUTE}/developer`,
   SETTINGS_DOMAIN_RULES_ROUTE,
   '/help',
   ...IMPORT_ROUTE_PATHS,
@@ -177,6 +180,16 @@ function resolveSystemTheme(): 'light' | 'dark' {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
+
+function applyTheme(theme: 'light' | 'dark'): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+}
+
+// Before the first render: applied later, the login fields paint light and then fade to dark.
+const initialTheme = readThemePreference();
+applyTheme(initialTheme === 'system' ? resolveSystemTheme() : initialTheme);
 
 function readLockTimeoutMinutes(): LockTimeoutMinutes {
   if (typeof window === 'undefined') return 15;
@@ -258,7 +271,6 @@ export default function App() {
 
   const [confirm, setConfirm] = useState<AppConfirmState | null>(null);
   const [mobileLayout, setMobileLayout] = useState(false);
-  const [mobileSidebarToggleKey, setMobileSidebarToggleKey] = useState(0);
   const [decryptedFolders, setDecryptedFolders] = useState<VaultFolder[]>([]);
   const [decryptedCiphers, setDecryptedCiphers] = useState<Cipher[]>([]);
   const [decryptedSends, setDecryptedSends] = useState<Send[]>([]);
@@ -369,11 +381,7 @@ export default function App() {
 
   const resolvedTheme = themePreference === 'system' ? systemTheme : themePreference;
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    document.documentElement.dataset.theme = resolvedTheme;
-    document.documentElement.style.colorScheme = resolvedTheme;
-  }, [resolvedTheme]);
+  useEffect(() => applyTheme(resolvedTheme), [resolvedTheme]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1937,8 +1945,6 @@ export default function App() {
   const isKnownAppRoute = APP_ROUTES.has(routeLocation) || isPublicSendRoute || isImportHashRoute;
   const isUnknownRoute = isMalformedSendRoute || (phase === 'app' ? !isKnownAppRoute : !isKnownAuthRoute && !APP_ROUTES.has(routeLocation));
   const isImportRoute = routeLocation === IMPORT_ROUTE || IMPORT_ROUTE_ALIASES.has(routeLocation);
-  const showSidebarToggle = mobileLayout && location === '/sends';
-  const sidebarToggleTitle = location === '/vault' ? t('txt_folders') : t('txt_type');
   const demoDomainRules = useMemo<DomainRules>(() => ({
     equivalentDomains: [
       ['keyfold.example', 'kf.example'],
@@ -1971,13 +1977,13 @@ export default function App() {
     if (location === '/vault/totp') return t('txt_verification_code');
     if (location === '/generator') return t('txt_password_generator');
     if (location === '/sends') return t('nav_sends');
-    if (location === '/admin') return t('nav_admin_panel');
+    if (location === '/admin') return t('txt_users');
     if (location === '/logs') return t('nav_log_center');
-    if (location === LEGACY_DEVICE_MANAGEMENT_ROUTE || location === DEVICE_MANAGEMENT_ROUTE) return t('nav_device_management');
+    if (location === LEGACY_DEVICE_MANAGEMENT_ROUTE || location === DEVICE_MANAGEMENT_ROUTE) return t('txt_devices');
     if (location === SETTINGS_DOMAIN_RULES_ROUTE) return t('nav_domain_rules');
     if (location === '/backup') return t('nav_backup_strategy');
     if (isImportRoute) return t('nav_import_export');
-    if (location === SETTINGS_ACCOUNT_ROUTE) return t('nav_account_settings');
+    if (location.startsWith(SETTINGS_ACCOUNT_ROUTE)) return t('nav_account_settings');
     if (location === SETTINGS_HOME_ROUTE) return t('txt_settings');
     return t('nav_my_vault');
   })();
@@ -2025,7 +2031,6 @@ export default function App() {
     profileLoading: profileQuery.isFetching && !profile,
     session,
     mobileLayout,
-    mobileSidebarToggleKey,
     themePreference,
     importRoute: IMPORT_ROUTE,
     settingsHomeRoute: SETTINGS_HOME_ROUTE,
@@ -2365,8 +2370,6 @@ export default function App() {
         location={location}
         mobilePrimaryRoute={mobilePrimaryRoute}
         currentPageTitle={currentPageTitle}
-        showSidebarToggle={showSidebarToggle}
-        sidebarToggleTitle={sidebarToggleTitle}
         settingsAccountRoute={SETTINGS_ACCOUNT_ROUTE}
         importRoute={IMPORT_ROUTE}
         isImportRoute={isImportRoute}
@@ -2375,7 +2378,6 @@ export default function App() {
         onLock={handleLock}
         onLogout={handleLogout}
         onToggleTheme={handleToggleTheme}
-        onToggleMobileSidebar={() => setMobileSidebarToggleKey((key) => key + 1)}
         mainRoutesProps={effectiveMainRoutesProps}
       />
 

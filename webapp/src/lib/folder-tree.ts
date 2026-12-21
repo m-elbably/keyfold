@@ -10,8 +10,9 @@ export interface FolderTreeRow extends FolderTreeNode {
   depth: number;
 }
 
-// The server stores encrypted full names. Nesting is a client-side convention:
-// only an existing, exactly matching parent makes a slash-delimited name nest.
+// The server stores encrypted full names. Nesting is a client-side convention: a
+// slash-delimited name nests under its nearest existing ancestor ("A/B/C" under "A"
+// as "B/C" when there is no "A/B"), the same reach folderDescendants has.
 // Keep every folder ID, including duplicate names and paths with missing parents.
 export function buildFolderTree(sortedFolders: readonly Folder[]): FolderTreeNode[] {
   const nodes = sortedFolders.map((folder): FolderTreeNode => ({
@@ -26,11 +27,12 @@ export function buildFolderTree(sortedFolders: readonly Folder[]): FolderTreeNod
 
   const roots: FolderTreeNode[] = [];
   for (const node of nodes) {
-    const separator = node.label.lastIndexOf('/');
-    const parent = separator > 0 ? byName.get(node.label.slice(0, separator)) : undefined;
-    if (parent && separator < node.label.length - 1) {
-      parent.children.push(node);
-      node.label = node.label.slice(separator + 1);
+    const path = node.label;
+    let separator = path.length > 0 && path.endsWith('/') ? -1 : path.lastIndexOf('/');
+    while (separator > 0 && !byName.has(path.slice(0, separator))) separator = path.lastIndexOf('/', separator - 1);
+    if (separator > 0) {
+      byName.get(path.slice(0, separator))!.children.push(node);
+      node.label = path.slice(separator + 1);
     } else {
       roots.push(node);
     }
@@ -65,6 +67,15 @@ export function folderDescendants(folders: readonly Folder[], parentPath: string
   if (!parentPath) return [];
   const prefix = `${parentPath}/`;
   return folders.filter((folder) => folderPath(folder).startsWith(prefix));
+}
+
+// Item counts that include everything beneath each folder.
+// ponytail: O(folders²) prefix scan; build it from the tree if folders reach the thousands.
+export function rolledUpCounts(folders: readonly Folder[], direct: ReadonlyMap<string, number>): Map<string, number> {
+  return new Map(folders.map((folder) => [
+    folder.id,
+    [folder, ...folderDescendants(folders, folderPath(folder))].reduce((sum, item) => sum + (direct.get(item.id) || 0), 0),
+  ]));
 }
 
 export function renamedPath(path: string, oldPrefix: string, newPrefix: string): string {

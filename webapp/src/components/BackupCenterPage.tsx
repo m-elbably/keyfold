@@ -27,11 +27,11 @@ import {
   persistRemoteBrowserState,
 } from '@/lib/backup-center';
 import { BACKUP_PROGRESS_EVENT, type BackupProgressDetail, type BackupProgressOperation } from '@/lib/backup-restore-progress';
-import { RECOMMENDED_PROVIDERS, type RecommendedProvider } from '@/lib/backup-recommendations';
+import { RECOMMENDED_PROVIDERS } from '@/lib/backup-recommendations';
 import { t } from '@/lib/i18n';
 import { BackupDestinationDetail } from './backup-center/BackupDestinationDetail';
-import { BackupDestinationSidebar } from './backup-center/BackupDestinationSidebar';
-import { BackupOperationsSidebar } from './backup-center/BackupOperationsSidebar';
+import { BackupOverview } from './backup-center/BackupOverview';
+import { BackupProviderGuide } from './backup-center/BackupProviderGuide';
 
 interface BackupCenterPageProps {
   currentUserId: string | null;
@@ -219,7 +219,8 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
   const [remoteBrowserPathByDestination, setRemoteBrowserPathByDestination] = useState<Record<string, string>>(persistedRemoteState.pathByDestination);
   const [remoteBrowserPageByKey, setRemoteBrowserPageByKey] = useState<Record<string, number>>(persistedRemoteState.pageByKey);
   const [remoteBrowserRefreshedAt, setRemoteBrowserRefreshedAt] = useState<Record<string, number>>(persistedRemoteState.refreshedAt || {});
-  const [showAddChooser, setShowAddChooser] = useState(false);
+  // Whether the selected destination's own page is open, instead of the overview.
+  const [detailOpen, setDetailOpen] = useState(false);
 
   const visibleDestinations = getVisibleDestinations(settings);
   const selectedDestination = getDestinationById(settings, selectedDestinationId);
@@ -238,8 +239,8 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
   );
 
   const selectedRecommendedProvider = RECOMMENDED_PROVIDERS.find((provider) => provider.id === selectedProviderId) || null;
-  const recommendedWebDavProviders = RECOMMENDED_PROVIDERS.filter((provider) => provider.protocol === 'webdav');
-  const recommendedS3Providers = RECOMMENDED_PROVIDERS.filter((provider) => provider.protocol === 's3');
+  const isDirty = (destination: BackupDestinationRecord) =>
+    JSON.stringify(destination) !== JSON.stringify(getDestinationById(savedSettings, destination.id));
   const canRunSelectedDestination = !!selectedDestination && selectedDestinationIsSaved;
   const canBrowseSelectedDestination = !!savedSelectedDestination;
   const backupPasswordPromptTitle =
@@ -529,7 +530,7 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
         destinations: [...current.destinations, nextDestination],
       };
     });
-    setShowAddChooser(false);
+    setDetailOpen(true);
   }
 
   async function handleDeleteDestination() {
@@ -562,6 +563,7 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
       setRemoteBrowserPageByKey((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${destinationIdToDelete}:`))));
       setRemoteBrowserRefreshedAt((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(`${destinationIdToDelete}:`))));
       setSelectedDestinationId(nextSelected);
+      setDetailOpen(false);
       setConfirmDeleteDestinationOpen(false);
       props.onNotify('success', t('txt_backup_destination_deleted'));
       return true;
@@ -701,14 +703,13 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
     }
   }
 
-  function handleToggleSelectedSchedule() {
-    if (!selectedDestination) return;
-    updateSelectedDestination((destination) => ({
-      ...destination,
-      schedule: {
-        ...destination.schedule,
-        enabled: !destination.schedule.enabled,
-      },
+  function discardSelectedDestination() {
+    if (!savedSelectedDestination) setDetailOpen(false);
+    updateSettings((current) => ({
+      ...current,
+      destinations: savedSelectedDestination
+        ? current.destinations.map((destination) => destination.id === savedSelectedDestination.id ? savedSelectedDestination : destination)
+        : current.destinations.filter((destination) => destination.id !== selectedDestinationId),
     }));
   }
 
@@ -939,7 +940,7 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
   }
 
   return (
-    <div className="backup-grid">
+    <>
       <input
         ref={fileInputRef}
         type="file"
@@ -952,77 +953,74 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
         }}
       />
 
-      <BackupOperationsSidebar
-        disableWhileBusy={disableWhileBusy}
-        exporting={exporting}
-        importing={importing}
-        exportIncludeAttachments={exportIncludeAttachments}
-        selectedProviderId={selectedProviderId}
-        recommendedWebDavProviders={recommendedWebDavProviders}
-        recommendedS3Providers={recommendedS3Providers}
-        onExport={() => void handleExport()}
-        onImport={() => fileInputRef.current?.click()}
-        onExportIncludeAttachmentsChange={setExportIncludeAttachments}
-        onSelectProvider={(providerId) => setSelectedProviderId(providerId)}
-      />
-
-      <BackupDestinationSidebar
-        destinations={visibleDestinations}
-        selectedDestinationId={selectedDestinationId}
-        disableWhileBusy={disableWhileBusy}
-        showAddChooser={showAddChooser}
-        onSelectDestination={(destinationId) => {
-          setSelectedProviderId(null);
-          setSelectedDestinationId(destinationId);
-        }}
-        onToggleAddChooser={() => setShowAddChooser((current) => !current)}
-        onAddDestination={handleAddDestination}
-      />
-
-      <BackupDestinationDetail
-        selectedRecommendedProvider={selectedRecommendedProvider}
-        selectedDestination={selectedDestination}
-        selectedDestinationIsSaved={selectedDestinationIsSaved}
-        canRunSelectedDestination={canRunSelectedDestination}
-        canBrowseSelectedDestination={canBrowseSelectedDestination}
-        disableWhileBusy={disableWhileBusy}
-        loadingSettings={loadingSettings}
-        savingSettings={savingSettings}
-        runningRemoteBackup={runningRemoteBackup}
-        availableTimeZones={selectedDestination?.schedule.timezone ? [selectedDestination.schedule.timezone] : []}
-        remoteBrowser={remoteBrowser}
-        remoteBrowserVisibleItems={remoteBrowserVisibleItems}
-        remoteBrowserCurrentPage={currentRemoteBrowserPage}
-        remoteBrowserTotalPages={remoteBrowserTotalPages}
-        loadingRemoteBrowser={loadingRemoteBrowser}
-        downloadingRemotePath={downloadingRemotePath}
-        downloadingRemotePercent={downloadingRemotePercent}
-        restoringRemotePath={restoringRemotePath}
-        deletingRemotePath={deletingRemotePath}
-        onSaveSettings={() => void handleSaveSettings()}
-        onToggleSchedule={handleToggleSelectedSchedule}
-        onRunRemoteBackup={() => void handleRunRemoteBackup()}
-        onPromptDeleteDestination={() => setConfirmDeleteDestinationOpen(true)}
-        onUpdateDestination={updateSelectedDestination}
-        onRefreshRemoteBrowser={() => {
-          if (savedSelectedDestination) {
-            void loadRemoteBrowser(savedSelectedDestination.id, currentRemoteBrowserPath, { force: true });
-          }
-        }}
-        onShowRemoteBrowserPath={(path) => {
-          if (savedSelectedDestination) showRemoteBrowserPath(savedSelectedDestination.id, path);
-        }}
-        onDownloadRemoteBackup={(path) => void handleDownloadRemote(path)}
-        onRestoreRemoteBackup={(path) => void handlePromptRemoteRestore(path)}
-        onPromptDeleteRemoteBackup={(path) => {
-          setPendingRemoteDeletePath(path);
-          setConfirmRemoteDeleteOpen(true);
-        }}
-        onChangeRemoteBrowserPage={(page) => {
-          if (!currentRemoteBrowserKey) return;
-          setRemoteBrowserPageByKey((current) => ({ ...current, [currentRemoteBrowserKey]: page }));
-        }}
-      />
+      {selectedRecommendedProvider ? (
+        <BackupProviderGuide provider={selectedRecommendedProvider} onBack={() => setSelectedProviderId(null)} />
+      ) : !detailOpen || !selectedDestination ? (
+        <BackupOverview
+          destinations={visibleDestinations}
+          loading={loadingSettings}
+          disableWhileBusy={disableWhileBusy}
+          exporting={exporting}
+          importing={importing}
+          exportIncludeAttachments={exportIncludeAttachments}
+          providers={RECOMMENDED_PROVIDERS}
+          isDirty={isDirty}
+          onOpenDestination={(id) => {
+            setSelectedDestinationId(id);
+            setDetailOpen(true);
+          }}
+          onAddDestination={handleAddDestination}
+          onExport={() => void handleExport()}
+          onImport={() => fileInputRef.current?.click()}
+          onExportIncludeAttachmentsChange={setExportIncludeAttachments}
+          onOpenProvider={setSelectedProviderId}
+        />
+      ) : (
+        <BackupDestinationDetail
+          dirty={isDirty(selectedDestination)}
+          onBack={() => setDetailOpen(false)}
+          onDiscard={discardSelectedDestination}
+          selectedDestination={selectedDestination}
+          selectedDestinationIsSaved={selectedDestinationIsSaved}
+          canRunSelectedDestination={canRunSelectedDestination}
+          canBrowseSelectedDestination={canBrowseSelectedDestination}
+          disableWhileBusy={disableWhileBusy}
+          loadingSettings={loadingSettings}
+          savingSettings={savingSettings}
+          runningRemoteBackup={runningRemoteBackup}
+          remoteBrowser={remoteBrowser}
+          remoteBrowserVisibleItems={remoteBrowserVisibleItems}
+          remoteBrowserCurrentPage={currentRemoteBrowserPage}
+          remoteBrowserTotalPages={remoteBrowserTotalPages}
+          loadingRemoteBrowser={loadingRemoteBrowser}
+          downloadingRemotePath={downloadingRemotePath}
+          downloadingRemotePercent={downloadingRemotePercent}
+          restoringRemotePath={restoringRemotePath}
+          deletingRemotePath={deletingRemotePath}
+          onSaveSettings={() => void handleSaveSettings()}
+          onRunRemoteBackup={() => void handleRunRemoteBackup()}
+          onPromptDeleteDestination={() => setConfirmDeleteDestinationOpen(true)}
+          onUpdateDestination={updateSelectedDestination}
+          onRefreshRemoteBrowser={() => {
+            if (savedSelectedDestination) {
+              void loadRemoteBrowser(savedSelectedDestination.id, currentRemoteBrowserPath, { force: true });
+            }
+          }}
+          onShowRemoteBrowserPath={(path) => {
+            if (savedSelectedDestination) showRemoteBrowserPath(savedSelectedDestination.id, path);
+          }}
+          onDownloadRemoteBackup={(path) => void handleDownloadRemote(path)}
+          onRestoreRemoteBackup={(path) => void handlePromptRemoteRestore(path)}
+          onPromptDeleteRemoteBackup={(path) => {
+            setPendingRemoteDeletePath(path);
+            setConfirmRemoteDeleteOpen(true);
+          }}
+          onChangeRemoteBrowserPage={(page) => {
+            if (!currentRemoteBrowserKey) return;
+            setRemoteBrowserPageByKey((current) => ({ ...current, [currentRemoteBrowserKey]: page }));
+          }}
+        />
+      )}
 
       {restoreProgress && typeof document !== 'undefined' ? createPortal((
         <div className="restore-progress-overlay" aria-live="polite">
@@ -1232,6 +1230,6 @@ export default function BackupCenterPage(props: BackupCenterPageProps) {
           setConfirmDeleteDestinationOpen(false);
         }}
       />
-    </div>
+    </>
   );
 }

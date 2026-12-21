@@ -13,6 +13,8 @@ export interface PasswordBreachResult {
 
 export interface PasswordSecurityItem {
   cipherId: string;
+  // What was checked: the finding stands for as long as the login still has this password.
+  password: string;
   exposedCount: number | null;
   reusedCount: number;
   weak: boolean;
@@ -30,6 +32,7 @@ export interface PasswordSecurityReport {
 
 type Candidate = {
   cipherId: string;
+  password: string;
   name: string;
   hash: string;
   weak: boolean;
@@ -136,7 +139,7 @@ export function isWeakPassword(password: string, username: string = ''): boolean
   return password.length < 14 && classes < 3;
 }
 
-function isEligibleCipher(cipher: Cipher): boolean {
+export function isEligibleCipher(cipher: Cipher): boolean {
   return Number(cipher.type) === 1 && !cipher.deletedDate && !(cipher as { deletedAt?: string | null }).deletedAt && !!cipher.login?.decPassword;
 }
 
@@ -175,6 +178,7 @@ export async function inspectVaultPasswordSecurity(
     const username = String(cipher.login?.decUsername || '');
     return {
       cipherId: cipher.id,
+      password,
       name: String(cipher.decName || cipher.name || ''),
       hash: await sha1Password(password),
       weak: isWeakPassword(password, username),
@@ -210,6 +214,7 @@ export async function inspectVaultPasswordSecurity(
     const exposure = exposureByHash.get(candidate.hash) || { count: null, available: false };
     return {
       cipherId: candidate.cipherId,
+      password: candidate.password,
       exposedCount: exposure.count,
       reusedCount: candidatesByHash.get(candidate.hash)?.length || 1,
       weak: candidate.weak,

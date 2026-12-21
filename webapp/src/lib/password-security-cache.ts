@@ -1,9 +1,11 @@
-import { inspectVaultPasswordSecurity, type PasswordSecurityReport } from '@/lib/password-security';
+import { inspectVaultPasswordSecurity, isEligibleCipher, type PasswordSecurityReport } from '@/lib/password-security';
 import type { Cipher } from '@/lib/types';
 
 export interface PasswordSecurityState {
   fingerprint: string;
   report: PasswordSecurityReport | null;
+  // The vault the report was made from; it can have changed since.
+  reportFingerprint: string;
   scannedAt: number | null;
   scanning: boolean;
   progress: { checked: number; total: number };
@@ -20,11 +22,14 @@ function notify(): void {
 }
 
 function createState(fingerprint: string): InternalPasswordSecurityState {
-  return { fingerprint, report: null, scannedAt: null, scanning: false, progress: { checked: 0, total: 0 }, scanError: false, controller: null };
+  return { fingerprint, report: null, reportFingerprint: '', scannedAt: null, scanning: false, progress: { checked: 0, total: 0 }, scanError: false, controller: null };
 }
 
 function ensurePasswordSecurityState(fingerprint: string): InternalPasswordSecurityState {
-  if (state?.fingerprint !== fingerprint) {
+  if (state?.report && !state.scanning) {
+    // Fixing one login must not throw away the list of the others.
+    state = { ...state, fingerprint };
+  } else if (state?.fingerprint !== fingerprint) {
     state?.controller?.abort();
     state = createState(fingerprint);
   }
@@ -48,7 +53,7 @@ export function startPasswordSecurityScan(fingerprint: string, ciphers: Cipher[]
   const current = ensurePasswordSecurityState(fingerprint);
   current.controller?.abort();
   const controller = new AbortController();
-  const total = ciphers.filter((cipher) => Number(cipher.type) === 1 && !cipher.deletedDate && !(cipher as { deletedAt?: string | null }).deletedAt && !!cipher.login?.decPassword).length;
+  const total = ciphers.filter(isEligibleCipher).length;
   state = { ...current, report: null, scannedAt: null, scanning: true, progress: { checked: 0, total }, scanError: false, controller };
   notify();
 
@@ -60,7 +65,7 @@ export function startPasswordSecurityScan(fingerprint: string, ciphers: Cipher[]
         notify();
       }, fetch, controller.signal);
       if (controller.signal.aborted || state?.controller !== controller) return;
-      state = { ...state, report, scannedAt: Date.now() };
+      state = { ...state, report, reportFingerprint: fingerprint, scannedAt: Date.now() };
     } catch (error) {
       if (controller.signal.aborted || (error as { name?: string } | null)?.name === 'AbortError') return;
       if (state?.controller === controller) state = { ...state, scanError: true };

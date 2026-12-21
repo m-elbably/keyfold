@@ -4,10 +4,10 @@ import { copyTextToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import {
   clampInteger,
-  defaultGeneratorSettings,
   estimateStrength,
+  GENERATOR_SETTINGS_KEY,
   generateValue,
-  normalizeGeneratorSettings,
+  readGeneratorSettings,
   type EmailMode,
   type EmailOptions,
   type GeneratorMode,
@@ -20,23 +20,8 @@ import {
 } from '@/lib/password-generator';
 import { generateSshKey, type GeneratedSshKey } from '@/lib/ssh-key-generator';
 
-const SETTINGS_KEY = 'keyfold.passwordGenerator.settings.v2';
-
-function readSettings(): GeneratorSettings {
-  try {
-    const current = localStorage.getItem(SETTINGS_KEY);
-    if (current) return normalizeGeneratorSettings(JSON.parse(current));
-
-    // Preserve compatible options for users upgrading from the original generator.
-    const legacy = JSON.parse(localStorage.getItem('keyfold.passwordGenerator.settings.v1') || '{}');
-    return normalizeGeneratorSettings(legacy);
-  } catch {
-    return defaultGeneratorSettings;
-  }
-}
-
 export default function PasswordGeneratorPage() {
-  const initial = useMemo(readSettings, []);
+  const initial = useMemo(readGeneratorSettings, []);
   const [settings, setSettings] = useState<GeneratorSettings>(initial);
   const [seed, setSeed] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -55,7 +40,7 @@ export default function PasswordGeneratorPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      localStorage.setItem(GENERATOR_SETTINGS_KEY, JSON.stringify(settings));
     } catch {
       // The generator remains fully usable when browser storage is unavailable.
     }

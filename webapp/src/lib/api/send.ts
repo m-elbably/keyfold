@@ -218,7 +218,8 @@ export async function updateSend(
       hidden: false,
     },
     maxAccessCount,
-    password: passwordHash,
+    // null keeps the stored password; an empty one removes it.
+    password: passwordHash ?? (send.password && !draft.hasPassword ? '' : null),
     hideEmail: false,
     disabled: !!draft.disabled,
     deletionDate: deletionIso,

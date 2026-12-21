@@ -1,15 +1,10 @@
 import ConfirmDialog from '@/components/ConfirmDialog';
-import type { CustomFieldType, Folder } from '@/lib/types';
+import type { Folder } from '@/lib/types';
 import { folderPickerOptions } from '@/lib/folder-tree';
-import { getFieldTypeOptions, toBooleanFieldValue } from '@/components/vault/vault-page-helpers';
 import { t } from '@/lib/i18n';
 
 interface VaultDialogsProps {
   busy: boolean;
-  fieldModalOpen: boolean;
-  fieldType: CustomFieldType;
-  fieldLabel: string;
-  fieldValue: string;
   archiveConfirmOpen: boolean;
   bulkArchiveOpen: boolean;
   pendingDeleteOpen: boolean;
@@ -19,20 +14,9 @@ interface VaultDialogsProps {
   moveOpen: boolean;
   moveFolderId: string;
   folders: Folder[];
-  createFolderOpen: boolean;
-  newFolderName: string;
-  renameFolderOpen: boolean;
-  renameFolderName: string;
-  pendingDeleteFolder: Folder | null;
-  pendingDeleteSubfolderCount: number;
   repromptOpen: boolean;
   repromptPassword: string;
   deletePasskeyOpen: boolean;
-  onConfirmAddField: () => void;
-  onCancelFieldModal: () => void;
-  onFieldTypeChange: (value: CustomFieldType) => void;
-  onFieldLabelChange: (value: string) => void;
-  onFieldValueChange: (value: string) => void;
   onConfirmArchive: () => void;
   onCancelArchive: () => void;
   onConfirmBulkArchive: () => void;
@@ -44,14 +28,6 @@ interface VaultDialogsProps {
   onConfirmMove: () => void;
   onCancelMove: () => void;
   onMoveFolderIdChange: (value: string) => void;
-  onConfirmCreateFolder: () => void;
-  onCancelCreateFolder: () => void;
-  onNewFolderNameChange: (value: string) => void;
-  onConfirmRenameFolder: () => void;
-  onCancelRenameFolder: () => void;
-  onRenameFolderNameChange: (value: string) => void;
-  onConfirmDeleteFolder: () => void;
-  onCancelDeleteFolder: () => void;
   onConfirmReprompt: () => void;
   onCancelReprompt: () => void;
   onRepromptPasswordChange: (value: string) => void;
@@ -60,53 +36,8 @@ interface VaultDialogsProps {
 }
 
 export default function VaultDialogs(props: VaultDialogsProps) {
-  const fieldTypeOptions = getFieldTypeOptions();
   return (
     <>
-      <ConfirmDialog
-        open={props.fieldModalOpen}
-        title={t('txt_add_field')}
-        message={t('txt_configure_custom_field_values')}
-        confirmText={t('txt_add')}
-        cancelText={t('txt_cancel')}
-        onConfirm={props.onConfirmAddField}
-        onCancel={props.onCancelFieldModal}
-      >
-        <label className="field">
-          <span>{t('txt_field_type')}</span>
-          <select className="input" value={props.fieldType} onInput={(e) => props.onFieldTypeChange(Number((e.currentTarget as HTMLSelectElement).value) as CustomFieldType)}>
-            {fieldTypeOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t('txt_field_label')}</span>
-          <input className="input" value={props.fieldLabel} onInput={(e) => props.onFieldLabelChange((e.currentTarget as HTMLInputElement).value)} />
-        </label>
-        {props.fieldType === 2 ? (
-          <label className="check-line">
-            <input
-              type="checkbox"
-              checked={toBooleanFieldValue(props.fieldValue)}
-              onInput={(e) => props.onFieldValueChange((e.currentTarget as HTMLInputElement).checked ? 'true' : 'false')}
-            />
-            {t('txt_enabled')}
-          </label>
-        ) : (
-          <label className="field">
-            <span>{t('txt_field_value')}</span>
-            <textarea
-              className="input textarea custom-field-textarea"
-              value={props.fieldValue}
-              onInput={(e) => props.onFieldValueChange((e.currentTarget as HTMLTextAreaElement).value)}
-            />
-          </label>
-        )}
-      </ConfirmDialog>
-
       <ConfirmDialog
         open={props.archiveConfirmOpen}
         title={t('txt_archive_item')}
@@ -178,61 +109,6 @@ export default function VaultDialogs(props: VaultDialogsProps) {
           </select>
         </label>
       </ConfirmDialog>
-
-      <ConfirmDialog
-        open={props.createFolderOpen}
-        title={t('txt_create_folder')}
-        message={t('txt_enter_a_folder_name')}
-        confirmText={t('txt_create')}
-        cancelText={t('txt_cancel')}
-        confirmDisabled={props.busy}
-        cancelDisabled={props.busy}
-        onConfirm={props.onConfirmCreateFolder}
-        onCancel={props.onCancelCreateFolder}
-      >
-        <label className="field">
-          <span>{t('txt_folder_name')}</span>
-          <input className="input" value={props.newFolderName} onInput={(e) => props.onNewFolderNameChange((e.currentTarget as HTMLInputElement).value)} />
-          <span className="field-help">{t('txt_nested_folder_help')}</span>
-        </label>
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={props.renameFolderOpen}
-        title={t('txt_edit')}
-        message={t('txt_enter_a_folder_name')}
-        confirmText={t('txt_save')}
-        cancelText={t('txt_cancel')}
-        confirmDisabled={props.busy}
-        cancelDisabled={props.busy}
-        onConfirm={props.onConfirmRenameFolder}
-        onCancel={props.onCancelRenameFolder}
-      >
-        <label className="field">
-          <span>{t('txt_folder_name')}</span>
-          <input className="input" value={props.renameFolderName} onInput={(e) => props.onRenameFolderNameChange((e.currentTarget as HTMLInputElement).value)} />
-          <span className="field-help">{t('txt_nested_folder_help')}</span>
-        </label>
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={!!props.pendingDeleteFolder}
-        title={t('txt_delete_folder')}
-        message={t(
-          props.pendingDeleteSubfolderCount ? 'txt_delete_folder_with_subfolders' : 'txt_delete_folder_message',
-          {
-            name: props.pendingDeleteFolder?.decName || props.pendingDeleteFolder?.name || props.pendingDeleteFolder?.id || '',
-            count: props.pendingDeleteSubfolderCount,
-          }
-        )}
-        confirmText={t('txt_delete')}
-        cancelText={t('txt_cancel')}
-        danger
-        confirmDisabled={props.busy}
-        cancelDisabled={props.busy}
-        onConfirm={props.onConfirmDeleteFolder}
-        onCancel={props.onCancelDeleteFolder}
-      />
 
       <ConfirmDialog
         open={props.repromptOpen}

@@ -1,11 +1,11 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { createPortal } from 'preact/compat';
 import { useSearch } from 'wouter';
 import LoadingState from '@/components/LoadingState';
 import VaultDialogs from '@/components/vault/VaultDialogs';
 import VaultDetailView from '@/components/vault/VaultDetailView';
 import VaultEditor from '@/components/vault/VaultEditor';
-import VaultFolderTree, { type VaultNavCounts } from '@/components/vault/VaultFolderTree';
+import EnvironmentsDialog from '@/components/vault/EnvironmentsDialog';
+import EnvironmentsView from '@/components/vault/EnvironmentsView';
 import VaultItemList from '@/components/vault/VaultItemList';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import {
@@ -15,7 +15,6 @@ import {
   bankAccountListSubtitle,
   cipherTypeKey,
   cipherTypeLabel,
-  getCreateTypeOptions,
   createEmptyDraft,
   creationTimeValue,
   draftFromCipher,
@@ -31,6 +30,7 @@ import {
   type DuplicateDetectionMode,
   type SidebarFilter,
   type VaultSortMode,
+  vaultScopeTitle,
 } from '@/components/vault/vault-page-helpers';
 import { calcTotpNow, type TotpCodeResult } from '@/lib/crypto';
 import { computeSshFingerprint, generateDefaultSshKeyMaterial } from '@/lib/ssh';
@@ -38,7 +38,8 @@ import { ChevronLeft, LayoutList, Plus } from 'lucide-preact';
 import type { Cipher, CustomFieldType, Folder, VaultDraft, VaultDraftField } from '@/lib/types';
 import type { VaultItemVersion } from '@/hooks/useVaultSendActions';
 import { t } from '@/lib/i18n';
-import { folderDescendants, renamedPath } from '@/lib/folder-tree';
+import { fieldsKey } from '@/lib/env-table';
+import { folderDescendants } from '@/lib/folder-tree';
 import { addFieldToDraft, environmentSiblings } from '@/lib/cipher-diff';
 import CompareDialog, { type CompareColumn } from '@/components/vault/CompareDialog';
 
@@ -63,10 +64,8 @@ interface VaultPageProps {
   onBulkMove: (ids: string[], folderId: string | null) => Promise<void>;
   onVerifyMasterPassword: (email: string, password: string) => Promise<void>;
   onNotify: (type: 'success' | 'error' | 'warning', text: string) => void;
-  onCreateFolder: (name: string) => Promise<void>;
-  onRenameFolder: (folderId: string, name: string, children?: Array<{ id: string; name: string }>) => Promise<void>;
-  onDeleteFolder: (folderId: string) => Promise<void>;
-  onBulkDeleteFolders: (folderIds: string[]) => Promise<void>;
+  filter: SidebarFilter;
+  onFilterChange: (filter: SidebarFilter) => void;
   onDownloadAttachment: (cipher: Cipher, attachmentId: string) => Promise<void>;
   onLoadVersions: (cipher: Cipher) => Promise<VaultItemVersion[]>;
   onRestoreVersion: (cipher: Cipher, versionId: string) => Promise<void>;
@@ -87,20 +86,19 @@ export default function VaultPage(props: VaultPageProps) {
   const [searchComposing, setSearchComposing] = useState(false);
   const [sortMode, setSortMode] = useState<VaultSortMode>('edited');
   const [duplicateMode, setDuplicateMode] = useState<DuplicateDetectionMode>('exact');
-  const [sidebarFilter, setSidebarFilter] = useState<SidebarFilter>({ kind: 'all' });
+  const { filter: sidebarFilter, onFilterChange: setSidebarFilter } = props;
+  const [typeFilter, setTypeFilter] = useState('');
   const [selectedCipherId, setSelectedCipherId] = useState('');
   const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>({});
   const pendingFocusCipherIdRef = useRef<string | null>(null);
+  // Edit the focused item right away (from the Security page).
+  const pendingEditRef = useRef(false);
   const [focusRequest, setFocusRequest] = useState(0);
   const search = useSearch();
   const [showPassword, setShowPassword] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [draft, setDraft] = useState<VaultDraft | null>(null);
-  const [fieldModalOpen, setFieldModalOpen] = useState(false);
-  const [fieldType, setFieldType] = useState<CustomFieldType>(0);
-  const [fieldLabel, setFieldLabel] = useState('');
-  const [fieldValue, setFieldValue] = useState('');
   const [localError, setLocalError] = useState('');
   const [pendingArchive, setPendingArchive] = useState<Cipher | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Cipher | null>(null);
@@ -108,15 +106,6 @@ export default function VaultPage(props: VaultPageProps) {
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveFolderId, setMoveFolderId] = useState('__none__');
-  const [createFolderOpen, setCreateFolderOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState('');
-  const [pendingRenameFolder, setPendingRenameFolder] = useState<Folder | null>(null);
-  const [renameFolderName, setRenameFolderName] = useState('');
-  const [pendingDeleteFolder, setPendingDeleteFolder] = useState<Folder | null>(null);
-  const pendingDeleteSubfolders = useMemo(
-    () => (pendingDeleteFolder ? folderDescendants(props.folders, pendingDeleteFolder.decName || pendingDeleteFolder.name || '') : []),
-    [pendingDeleteFolder, props.folders]
-  );
   const [totpLive, setTotpLive] = useState<TotpCodeResult | null>(null);
   const [hiddenFieldVisibleMap, setHiddenFieldVisibleMap] = useState<Record<number, boolean>>({});
   const [attachmentQueue, setAttachmentQueue] = useState<File[]>([]);
@@ -130,7 +119,9 @@ export default function VaultPage(props: VaultPageProps) {
   const [pendingDeletePasskeyIndex, setPendingDeletePasskeyIndex] = useState<number | null>(null);
   const [isMobileLayout, setIsMobileLayout] = useState(getInitialIsMobileLayout);
   const [mobilePanel, setMobilePanel] = useState<'list' | 'detail' | 'edit'>('list');
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Environments of one secret open as a side-by-side table until one of them is picked.
+  const [environmentsView, setEnvironmentsView] = useState(false);
+  const [environmentsEditing, setEnvironmentsEditing] = useState(false);
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   // The draft as it was when editing started, to detect unsaved changes.
@@ -139,15 +130,6 @@ export default function VaultPage(props: VaultPageProps) {
 
   const sshSeedTicketRef = useRef(0);
   const sshFingerprintTicketRef = useRef(0);
-
-  useEffect(() => {
-    if (!mobileNavOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileNavOpen(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [mobileNavOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -323,7 +305,11 @@ export default function VaultPage(props: VaultPageProps) {
     return byId;
   }, [props.ciphers, duplicateSignatureInfo]);
 
+  const scopeFolder = sidebarFilter.kind === 'folder' && sidebarFilter.folderId ? folderById.get(sidebarFilter.folderId) || null : null;
+  const scopePath = scopeFolder ? scopeFolder.decName || scopeFolder.name || '' : '';
   const filteredCiphers = useMemo(() => {
+    // A folder shows everything beneath it, not only the items filed directly in it.
+    const scopeIds = new Set([sidebarFilter.kind === 'folder' ? sidebarFilter.folderId : null, ...folderDescendants(props.folders, scopePath).map((folder) => folder.id)]);
     const next = props.ciphers.filter((cipher) => {
       const meta = cipherMetaById.get(cipher.id);
       if (sidebarFilter.kind === 'trash') {
@@ -339,15 +325,15 @@ export default function VaultPage(props: VaultPageProps) {
           }
         }
         if (sidebarFilter.kind === 'favorite' && !cipher.favorite) return false;
-        if (sidebarFilter.kind === 'type' && meta?.typeKey !== sidebarFilter.value) return false;
         if (sidebarFilter.kind === 'folder') {
           if (sidebarFilter.folderId === null) {
-            if (cipher.folderId) return false;
-          } else if (cipher.folderId !== sidebarFilter.folderId) {
+            if (cipher.folderId && folderById.has(cipher.folderId)) return false;
+          } else if (!scopeIds.has(cipher.folderId || '')) {
             return false;
           }
         }
       }
+      if (typeFilter && meta?.typeKey !== typeFilter) return false;
       if (!searchQuery) return true;
       return !!meta?.searchText.includes(searchQuery);
     });
@@ -399,40 +385,7 @@ export default function VaultPage(props: VaultPageProps) {
     });
 
     return next;
-  }, [props.ciphers, cipherMetaById, sidebarFilter, searchQuery, sortMode, duplicateSignatureInfo, nameCollator]);
-
-  // Item counts for the folder tree, over the normal vault (not archive or trash).
-  const navCounts = useMemo((): VaultNavCounts => {
-    const counts: VaultNavCounts = { all: 0, favorite: 0, noFolder: 0, byFolder: new Map(), byType: new Map() };
-    const folderIds = new Set(props.folders.map((folder) => folder.id));
-    for (const cipher of props.ciphers) {
-      if (!isCipherVisibleInNormalVault(cipher)) continue;
-      counts.all++;
-      if (cipher.favorite) counts.favorite++;
-      if (cipher.folderId && folderIds.has(cipher.folderId)) counts.byFolder.set(cipher.folderId, (counts.byFolder.get(cipher.folderId) || 0) + 1);
-      else counts.noFolder++;
-      const typeKey = cipherMetaById.get(cipher.id)?.typeKey || '';
-      counts.byType.set(typeKey, (counts.byType.get(typeKey) || 0) + 1);
-    }
-    return counts;
-  }, [props.ciphers, props.folders, cipherMetaById]);
-
-  const listTitle = useMemo(() => {
-    switch (sidebarFilter.kind) {
-      case 'favorite': return t('txt_favorites');
-      case 'archive': return t('txt_archive');
-      case 'trash': return t('txt_trash');
-      case 'duplicates': return t('txt_duplicates');
-      case 'type': return getCreateTypeOptions().find((option) => cipherTypeKey(option.type) === sidebarFilter.value)?.label || t('txt_type');
-      case 'folder': {
-        if (sidebarFilter.folderId === null) return t('txt_no_folder');
-        const folder = props.folders.find((item) => item.id === sidebarFilter.folderId);
-        const path = folder?.decName || folder?.name || '';
-        return path.slice(path.lastIndexOf('/') + 1) || t('txt_folder');
-      }
-      default: return t('txt_all_items');
-    }
-  }, [sidebarFilter, props.folders]);
+  }, [props.ciphers, cipherMetaById, sidebarFilter, typeFilter, scopePath, props.folders, folderById, searchQuery, sortMode, duplicateSignatureInfo, nameCollator]);
 
   const filteredCipherIds = useMemo(() => {
     const ids = new Set<string>();
@@ -452,8 +405,11 @@ export default function VaultPage(props: VaultPageProps) {
 
   // `?cipher=<id>` opens an item, on load or while the vault is open (e.g. from the command palette).
   useEffect(() => {
-    const focusId = String(new URLSearchParams(search).get('cipher') || '').trim();
+    const params = new URLSearchParams(search);
+    const editId = String(params.get('edit') || '').trim();
+    const focusId = String(params.get('cipher') || '').trim() || editId;
     if (!focusId) return;
+    pendingEditRef.current = !!editId;
     pendingFocusCipherIdRef.current = focusId;
     setFocusRequest((value) => value + 1);
   }, [search]);
@@ -472,7 +428,8 @@ export default function VaultPage(props: VaultPageProps) {
       : isCipherVisibleInArchive(cipher)
         ? { kind: 'archive' }
         : { kind: 'all' };
-    setSidebarFilter((prev) => (prev.kind === nextFilter.kind ? prev : nextFilter));
+    if (sidebarFilter.kind !== nextFilter.kind) setSidebarFilter(nextFilter);
+    setTypeFilter('');
     setSearchInput('');
     setSearchQuery('');
     setIsEditing(false);
@@ -487,15 +444,21 @@ export default function VaultPage(props: VaultPageProps) {
     if (focusId) {
       if (!filteredCipherIds.has(focusId)) return;
       setSelectedCipherId(focusId);
+      setEnvironmentsView(false);
       setRepromptApprovedCipherId(null);
       setShowPassword(false);
       setHiddenFieldVisibleMap({});
       setMobilePanel('detail');
       pendingFocusCipherIdRef.current = null;
+      const focused = cipherById.get(focusId);
+      // Locked items open locked; editing them starts from the unlocked view.
+      if (pendingEditRef.current && focused && !focused.deletedDate && Number(focused.reprompt || 0) !== 1) startEditCipher(focused);
+      pendingEditRef.current = false;
       if (typeof window !== 'undefined' && typeof window.history?.replaceState === 'function') {
         const url = new URL(window.location.href);
-        if (url.searchParams.has('cipher')) {
+        if (url.searchParams.has('cipher') || url.searchParams.has('edit')) {
           url.searchParams.delete('cipher');
+          url.searchParams.delete('edit');
           const next = `${url.pathname}${url.search}${url.hash}`;
           window.history.replaceState(null, '', next || '/vault');
         }
@@ -580,6 +543,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setIsCreating(true);
     setIsEditing(true);
     setSelectedCipherId('');
+    setEnvironmentsView(false);
     setShowPassword(false);
     setHiddenFieldVisibleMap({});
     setLocalError('');
@@ -754,6 +718,12 @@ const folderName = useCallback((id: string | null | undefined): string => {
         setDraft(nextDraft);
       }
     }
+    // Rows added but never filled in are dropped; a value without a label is not.
+    nextDraft = { ...nextDraft, customFields: nextDraft.customFields.filter((field) => field.type === 3 || field.label.trim() || (field.type !== 2 && field.value)) };
+    if (nextDraft.customFields.some((field) => field.type !== 3 && !field.label.trim())) {
+      setLocalError(t('txt_field_label_is_required'));
+      return;
+    }
     if (!nextDraft.name.trim()) {
       setLocalError(t('txt_item_name_is_required'));
       return;
@@ -884,67 +854,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
       setRepromptPassword('');
     } catch (error) {
       props.onNotify('error', error instanceof Error ? error.message : t('txt_unlock_failed'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirmCreateFolder(): Promise<void> {
-    if (!newFolderName.trim()) {
-      props.onNotify('error', t('txt_folder_name_is_required'));
-      return;
-    }
-    setBusy(true);
-    try {
-      await props.onCreateFolder(newFolderName);
-      setCreateFolderOpen(false);
-      setNewFolderName('');
-    } catch {
-      // The action layer already shows the user-facing error toast.
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirmDeleteFolder(): Promise<void> {
-    if (!pendingDeleteFolder) return;
-    setBusy(true);
-    try {
-      const subfolderIds = pendingDeleteSubfolders.map((folder) => folder.id);
-      if (subfolderIds.length) await props.onBulkDeleteFolders([pendingDeleteFolder.id, ...subfolderIds]);
-      else await props.onDeleteFolder(pendingDeleteFolder.id);
-      if (sidebarFilter.kind === 'folder' && [pendingDeleteFolder.id, ...subfolderIds].includes(sidebarFilter.folderId || '')) {
-        setSidebarFilter({ kind: 'all' });
-      }
-      setPendingDeleteFolder(null);
-    } catch {
-      // The action layer already shows the user-facing error toast.
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function confirmRenameFolder(): Promise<void> {
-    if (!pendingRenameFolder) return;
-    const nextName = renameFolderName.trim();
-    if (!nextName) {
-      props.onNotify('error', t('txt_folder_name_is_required'));
-      return;
-    }
-    setBusy(true);
-    try {
-      const oldPath = pendingRenameFolder.decName || pendingRenameFolder.name || '';
-      const children = oldPath && oldPath !== nextName
-        ? folderDescendants(props.folders, oldPath).map((folder) => ({
-          id: folder.id,
-          name: renamedPath(folder.decName || folder.name || '', oldPath, nextName),
-        }))
-        : [];
-      await props.onRenameFolder(pendingRenameFolder.id, nextName, children);
-      setPendingRenameFolder(null);
-      setRenameFolderName('');
-    } catch {
-      // The action layer already shows the user-facing error toast.
     } finally {
       setBusy(false);
     }
@@ -1090,7 +999,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
     setMoveFolderId('__none__');
     setMoveOpen(true);
   }, []);
-  const handleClearSelection = useCallback(() => setSelectedMap({}), []);
   // Run `action` now, or after the user agrees to drop unsaved edits.
   const guardUnsaved = useCallback((action: () => void) => {
     if (isEditing && draft && JSON.stringify(draft) !== draftBaselineRef.current) {
@@ -1099,10 +1007,11 @@ const folderName = useCallback((id: string | null | undefined): string => {
     }
     action();
   }, [isEditing, draft]);
-  const handleSelectCipher = useCallback((cipherId: string) => {
+  const handleSelectCipher = useCallback((cipherId: string, asEnvironments = false) => {
     guardUnsaved(() => {
       if (isEditing || isCreating) cancelEdit();
       setSelectedCipherId(cipherId);
+      setEnvironmentsView(asEnvironments);
       setRepromptApprovedCipherId(null);
       setShowPassword(false);
       setHiddenFieldVisibleMap({});
@@ -1119,16 +1028,40 @@ const folderName = useCallback((id: string | null | undefined): string => {
     }
     guardUnsaved(() => startEditCipher(cipher));
   }, [cipherById, repromptApprovedCipherId, handleSelectCipher, guardUnsaved, startEditCipher]);
+  const handleEditEnvironments = useCallback((cipherId: string) => {
+    handleSelectCipher(cipherId, true);
+    setEnvironmentsEditing(true);
+  }, [handleSelectCipher]);
+  // One silent save per changed environment, then a single notice.
+  const handleSaveEnvironment = useCallback(async (cipherId: string, expected: string[], fields: VaultDraftField[]) => {
+    const cipher = cipherById.get(cipherId);
+    const current = cipher && draftFromCipher(cipher);
+    // Another device changed the fields since the dialog opened: do not overwrite that.
+    if (!cipher || !current || cipher.deletedDate || !expected.includes(fieldsKey(current.customFields))) {
+      throw new Error(t('txt_item_changed_elsewhere'));
+    }
+    await props.onUpdate(cipher, { ...current, customFields: fields }, { silent: true });
+  }, [cipherById, props.onUpdate]);
+  const handleToggleFavorite = useCallback((cipher: Cipher) => {
+    props.onUpdate(cipher, { ...draftFromCipher(cipher), favorite: !cipher.favorite }, { silent: true })
+      .catch(() => { /* the action layer already shows the error toast */ });
+  }, [props.onUpdate]);
   const handleStartCreate = useCallback((type: number, folderId?: string | null) => {
     guardUnsaved(() => startCreate(type, folderId));
   }, [guardUnsaved, startCreate]);
 
-  // `?folder=<id>` scopes the list and `?new=<type>` starts a new item; both are consumed once.
+  // `?folder=<id>` and `?show=duplicates` scope the list, `?new=<type>` starts a new item; all are consumed once.
   useEffect(() => {
     const params = new URLSearchParams(search);
     const folderId = params.get('folder');
     const newType = Number(params.get('new') || 0);
-    if (!folderId && !newType) return;
+    const duplicates = params.get('show') === 'duplicates';
+    if (!folderId && !newType && !duplicates) return;
+    if (duplicates) {
+      setSidebarFilter({ kind: 'duplicates' });
+      // Wide enough to show every login the Security page counted.
+      setDuplicateMode('login-credentials');
+    }
     if (folderId) {
       setSidebarFilter({ kind: 'folder', folderId });
       setSearchInput('');
@@ -1137,33 +1070,10 @@ const folderName = useCallback((id: string | null | undefined): string => {
     if (newType) handleStartCreate(newType, folderId);
     params.delete('folder');
     params.delete('new');
+    params.delete('show');
     const rest = params.toString();
     window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
   }, [search]);
-  const handleMoveItems = useCallback((ids: string[], folderId: string | null) => {
-    setBusy(true);
-    props.onBulkMove(ids, folderId)
-      .then(() => setSelectedMap({}))
-      .catch(() => { /* the action layer already shows the error toast */ })
-      .finally(() => setBusy(false));
-  }, [props.onBulkMove]);
-  // Moving a folder renames it (and its subfolders) under the new parent path.
-  const handleMoveFolder = useCallback((folder: Folder, targetParent: Folder | null) => {
-    const oldPath = folder.decName || folder.name || '';
-    if (!oldPath) return;
-    const leaf = oldPath.slice(oldPath.lastIndexOf('/') + 1);
-    const parentPath = targetParent ? targetParent.decName || targetParent.name || '' : '';
-    const newPath = parentPath ? `${parentPath}/${leaf}` : leaf;
-    if (newPath === oldPath) return;
-    const children = folderDescendants(props.folders, oldPath).map((child) => ({
-      id: child.id,
-      name: renamedPath(child.decName || child.name || '', oldPath, newPath),
-    }));
-    setBusy(true);
-    props.onRenameFolder(folder.id, newPath, children)
-      .catch(() => { /* the action layer already shows the error toast */ })
-      .finally(() => setBusy(false));
-  }, [props.folders, props.onRenameFolder]);
   const closeDetailPanel = useCallback(() => {
     if (isEditing) cancelEdit();
     else setMobilePanel('list');
@@ -1178,35 +1088,20 @@ const folderName = useCallback((id: string | null | undefined): string => {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [mobilePanel]);
-  const handleOpenCreateFolder = useCallback((parent?: Folder) => {
-    setNewFolderName(parent ? `${parent.decName || parent.name || parent.id}/` : '');
-    setCreateFolderOpen(true);
-  }, []);
-  const handleOpenRenameFolder = useCallback((folder: Folder) => {
-    setPendingRenameFolder(folder);
-    setRenameFolderName(folder.decName || folder.name || '');
-  }, []);
-
-  const slideOverRef = useRef<HTMLElement>(null);
-  const slideOverPressRef = useRef(false);
-  const slideOverOpen = isEditing && !isMobileLayout;
-  useEffect(() => {
-    if (slideOverOpen) slideOverRef.current?.querySelector<HTMLElement>('input.input')?.focus();
-  }, [slideOverOpen]);
-  useEffect(() => {
-    if (!slideOverOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      // Another dialog (discard prompt, field modal, QR scan) is on top: it owns Escape.
-      if (document.querySelectorAll('.dialog-mask').length > 1) return;
-      guardUnsaved(cancelEdit);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [slideOverOpen, guardUnsaved, cancelEdit]);
+  // A sibling may lie outside the folder being viewed; the sidebar follows it there.
+  const openEnvironment = (cipherId: string) => {
+    const folderId = cipherById.get(cipherId)?.folderId;
+    if (!filteredCipherIds.has(cipherId) && folderId) setSidebarFilter({ kind: 'folder', folderId });
+    handleSelectCipher(cipherId);
+  };
+  const openEnvironmentCompare = () => setCompare({
+    title: t('txt_compare_environments_of', { name: selectedCipher?.decName || '' }),
+    columns: environments.map((env) => ({ id: env.cipher.id, label: env.label })),
+  });
 
   const editorNode = draft && (
     <VaultEditor
+      key={draft.id || 'new'}
       draft={draft}
       isCreating={isCreating}
       busy={busy}
@@ -1235,45 +1130,25 @@ const folderName = useCallback((id: string | null | undefined): string => {
       attachmentUploadPercent={props.attachmentUploadPercent}
       onPatchDraftCustomField={patchDraftCustomField}
       onUpdateDraftCustomFields={updateDraftCustomFields}
-      onOpenFieldModal={() => setFieldModalOpen(true)}
       onSave={() => void saveDraft()}
-      onCancel={cancelEdit}
+      onCancel={() => guardUnsaved(cancelEdit)}
       onDeleteSelected={() => selectedCipher && setPendingDelete(selectedCipher)}
     />
   );
 
   return (
     <>
-      <div className={`vault-grid vault-explorer-grid vault-keepass-grid ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
-        {isMobileLayout && mobileNavOpen && (
-          <div className="nav-drawer-mask" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
-        )}
-        <div className={`nav-col ${isMobileLayout ? `nav-drawer ${mobileNavOpen ? 'open' : ''}` : ''}`}>
-          <VaultFolderTree
-            busy={busy}
-            folders={props.folders}
-            sidebarFilter={sidebarFilter}
-            counts={navCounts}
-            onChangeFilter={(filter) => {
-              setSidebarFilter(filter);
-              setMobileNavOpen(false);
-            }}
-            onStartCreate={(type, folderId) => {
-              setMobileNavOpen(false);
-              handleStartCreate(type, folderId);
-            }}
-            onOpenCreateFolder={handleOpenCreateFolder}
-            onOpenRenameFolder={handleOpenRenameFolder}
-            onOpenDeleteFolder={setPendingDeleteFolder}
-            onMoveFolder={handleMoveFolder}
-            onMoveItems={handleMoveItems}
-          />
-        </div>
+      <div className={`vault-grid vault-explorer-grid vault-panes ${environmentsView && environments.length > 1 ? 'environments-open' : ''} ${isMobileLayout ? `mobile-panel-${mobilePanel}` : ''}`}>
         <VaultItemList
           busy={busy}
           loading={props.loading}
           error={props.error}
-          title={listTitle}
+          title={vaultScopeTitle(sidebarFilter, props.folders)}
+          folders={props.folders}
+          scopePath={scopePath}
+          typeFilter={typeFilter}
+          onTypeFilterChange={setTypeFilter}
+          onSelectFolder={(folderId) => setSidebarFilter({ kind: 'folder', folderId })}
           filteredCiphers={filteredCiphers}
           searchInput={searchInput}
           sortMode={sortMode}
@@ -1284,9 +1159,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
           selectedMap={selectedMap}
           selectedCount={selectedCount}
           isMobileLayout={isMobileLayout}
-          mobileFabVisible={!isMobileLayout || (mobilePanel === 'list' && !mobileNavOpen)}
           searchInputRef={searchInputRef}
-          onOpenNav={() => setMobileNavOpen(true)}
           onSearchInput={setSearchInput}
           onClearSearch={handleClearSearch}
           onSearchCompositionStart={handleSearchCompositionStart}
@@ -1298,7 +1171,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
           onSelectCipher={handleSelectCipher}
           onEditCipher={handleEditCipher}
           onStartCreate={handleStartCreate}
-          onOpenCreateFolder={handleOpenCreateFolder}
+          onEditEnvironments={handleEditEnvironments}
           onArchiveCipher={setPendingArchive}
           onDeleteCipher={setPendingDelete}
           onOpenMoveSelected={handleOpenMove}
@@ -1327,13 +1200,30 @@ const folderName = useCallback((id: string | null | undefined): string => {
               </button>
             </div>
           )}
-          {isEditing && draft && isMobileLayout && (
-            <div key={`editor-${draft.id || selectedCipher?.id || 'new'}-${draft.type}`} className="detail-switch-stage">
-              {editorNode}
+          {selectedCipher && environmentsView && environments.length > 1 && (
+            <div key={`environments-${selectedCipher.id}`} className="detail-switch-stage">
+              <EnvironmentsView
+                environments={environments}
+                folderName={folderName}
+                onBack={() => {
+                  setEnvironmentsView(false);
+                  setSelectedCipherId('');
+                  setMobilePanel('list');
+                }}
+                onOpenEnvironment={openEnvironment}
+                onEdit={() => setEnvironmentsEditing(true)}
+                onEditItem={(cipherId) => {
+                  setEnvironmentsView(false);
+                  handleEditCipher(cipherId);
+                }}
+                onCompare={openEnvironmentCompare}
+                onLoadVersions={props.onLoadVersions}
+                onRestoreVersion={props.onRestoreVersion}
+              />
             </div>
           )}
 
-          {(!isEditing || !isMobileLayout) && selectedCipher && (
+          {selectedCipher && !(environmentsView && environments.length > 1) && (
             <div key={`detail-${selectedCipher.id}`} className="detail-switch-stage">
               <VaultDetailView
                 selectedCipher={selectedCipher}
@@ -1345,6 +1235,7 @@ const folderName = useCallback((id: string | null | undefined): string => {
                 folderName={folderName}
                 onOpenFolder={(folderId) => {
                   setSidebarFilter({ kind: 'folder', folderId });
+                  setTypeFilter('');
                   setSearchInput('');
                   setSearchQuery('');
                 }}
@@ -1362,16 +1253,15 @@ const folderName = useCallback((id: string | null | undefined): string => {
                 onLoadVersions={props.onLoadVersions}
                 onRestoreVersion={props.onRestoreVersion}
                 environments={environments.map((env) => ({ id: env.cipher.id, label: env.label }))}
-                onOpenEnvironment={handleSelectCipher}
-                onCompareEnvironments={() => setCompare({
-                  title: t('txt_compare_environments_of', { name: selectedCipher.decName || '' }),
-                  columns: environments.map((env) => ({ id: env.cipher.id, label: env.label })),
-                })}
+                onOpenEnvironment={openEnvironment}
+                onOpenEnvironments={() => handleSelectCipher(selectedCipher.id, true)}
+                onToggleFavorite={handleToggleFavorite}
+                onCompareEnvironments={openEnvironmentCompare}
               />
             </div>
           )}
 
-          {(!isEditing || !isMobileLayout) && !selectedCipher && (
+          {!selectedCipher && (
             props.loading
               ? <LoadingState card lines={5} />
               : props.error
@@ -1402,29 +1292,17 @@ const folderName = useCallback((id: string | null | undefined): string => {
         </section>
       </div>
 
-      {/* Portaled: the vault shell is its own stacking context, so an in-place overlay renders under it. */}
-      {isEditing && draft && !isMobileLayout && createPortal((
-        <div
-          className="dialog-mask slide-over-mask"
-          onMouseDown={(event) => { slideOverPressRef.current = event.target === event.currentTarget; }}
-          onClick={(event) => {
-            // ponytail: only a press that starts and ends on the backdrop closes, so drag-selecting text doesn't.
-            if (slideOverPressRef.current && event.target === event.currentTarget) guardUnsaved(cancelEdit);
-          }}
-        >
-          <section
-            key={`editor-${draft.id || 'new'}-${draft.type}`}
-            ref={slideOverRef}
-            className="slide-over"
-            role="dialog"
-            aria-modal="true"
-            tabIndex={-1}
-          >
-            {editorNode}
-          </section>
-        </div>
-      ), document.body)}
+      {isEditing && editorNode}
 
+      {environmentsEditing && environmentsView && environments.length > 1 && (
+        <EnvironmentsDialog
+          name={selectedCipher?.decName || ''}
+          environments={environments}
+          onSave={handleSaveEnvironment}
+          onSaved={() => props.onNotify('success', t('txt_item_updated'))}
+          onClose={() => setEnvironmentsEditing(false)}
+        />
+      )}
       {compare && (
         <CompareDialog
           title={compare.title}
@@ -1440,10 +1318,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
       )}
       <VaultDialogs
         busy={busy}
-        fieldModalOpen={fieldModalOpen}
-        fieldType={fieldType}
-        fieldLabel={fieldLabel}
-        fieldValue={fieldValue}
         archiveConfirmOpen={!!pendingArchive}
         bulkArchiveOpen={bulkArchiveOpen}
         pendingDeleteOpen={!!pendingDelete}
@@ -1453,44 +1327,9 @@ const folderName = useCallback((id: string | null | undefined): string => {
         moveOpen={moveOpen}
         moveFolderId={moveFolderId}
         folders={props.folders}
-        createFolderOpen={createFolderOpen}
-        newFolderName={newFolderName}
-        renameFolderOpen={!!pendingRenameFolder}
-        renameFolderName={renameFolderName}
-        pendingDeleteFolder={pendingDeleteFolder}
-        pendingDeleteSubfolderCount={pendingDeleteSubfolders.length}
         repromptOpen={repromptOpen}
         repromptPassword={repromptPassword}
         deletePasskeyOpen={pendingDeletePasskeyIndex != null}
-        onConfirmAddField={() => {
-          if (!draft) return;
-          if (!fieldLabel.trim()) {
-            setLocalError(t('txt_field_label_is_required'));
-            return;
-          }
-          updateDraftCustomFields([
-            ...draft.customFields,
-            {
-              type: fieldType,
-              label: fieldLabel.trim(),
-              value: fieldType === 2 ? (fieldValue === 'true' ? 'true' : 'false') : fieldValue,
-            },
-          ]);
-          setFieldModalOpen(false);
-          setFieldType(0);
-          setFieldLabel('');
-          setFieldValue('');
-          setLocalError('');
-        }}
-        onCancelFieldModal={() => {
-          setFieldModalOpen(false);
-          setFieldType(0);
-          setFieldLabel('');
-          setFieldValue('');
-        }}
-        onFieldTypeChange={setFieldType}
-        onFieldLabelChange={setFieldLabel}
-        onFieldValueChange={setFieldValue}
         onConfirmArchive={() => void confirmArchiveSelected()}
         onCancelArchive={() => setPendingArchive(null)}
         onConfirmBulkArchive={() => void confirmBulkArchive()}
@@ -1502,20 +1341,6 @@ const folderName = useCallback((id: string | null | undefined): string => {
         onConfirmMove={() => void confirmBulkMove()}
         onCancelMove={() => setMoveOpen(false)}
         onMoveFolderIdChange={setMoveFolderId}
-        onConfirmCreateFolder={() => void confirmCreateFolder()}
-        onCancelCreateFolder={() => {
-          setCreateFolderOpen(false);
-          setNewFolderName('');
-        }}
-        onNewFolderNameChange={setNewFolderName}
-        onConfirmRenameFolder={() => void confirmRenameFolder()}
-        onCancelRenameFolder={() => {
-          setPendingRenameFolder(null);
-          setRenameFolderName('');
-        }}
-        onRenameFolderNameChange={setRenameFolderName}
-        onConfirmDeleteFolder={() => void confirmDeleteFolder()}
-        onCancelDeleteFolder={() => setPendingDeleteFolder(null)}
         onConfirmReprompt={() => void verifyReprompt()}
         onCancelReprompt={() => {
           setRepromptOpen(false);

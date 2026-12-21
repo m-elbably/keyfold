@@ -27,6 +27,14 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload();
 });
 
+// Escape in an open styled dropdown closes that dropdown (the browser's default action, which
+// still runs) and must not reach the dialog around it, which would close and drop its edits.
+if (CSS.supports('selector(:open)')) {
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && event.target instanceof Element && event.target.closest('select:open')) event.stopImmediatePropagation();
+  }, true);
+}
+
 const root = document.getElementById('root')!;
 root.setAttribute('translate', 'no');
 

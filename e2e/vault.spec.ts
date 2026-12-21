@@ -90,23 +90,36 @@ test('item history shows what an edit replaced and restores it', async () => {
 
   await detail().getByRole('button', { name: 'Item History' }).click();
   const history = dialog('Item History');
-  await expect(history.getByText('Differs from current: Password')).toBeVisible();
+  const versions = history.locator('.history-versions button');
+  const password = history.getByRole('region', { name: 'Password' });
+  await expect(versions).toHaveCount(2);
+  await expect(versions.first()).toContainText('Password');
   await expect(history.getByText('first-pass-1')).toHaveCount(0);
-  await history.getByRole('button', { name: 'Reveal' }).click();
-  await expect(history.getByText('first-pass-1')).toBeVisible();
-  await expect(history.getByText('second-pass-2')).toBeVisible();
+  await history.getByRole('button', { name: 'Show values' }).click();
+  await expect(password.locator('del')).toHaveText('first-pass-1');
+  await expect(password.locator('ins')).toHaveText('second-pass-2');
 
-  await history.getByRole('button', { name: 'Restore' }).click();
-  await history.locator('.item-history-confirm').getByRole('button', { name: 'Restore' }).click();
+  await versions.nth(1).click();
+  await history.getByRole('button', { name: 'Restore this version' }).click();
+  await history.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(page.getByText('Version restored')).toBeVisible();
   await expect(history).toHaveCount(0);
 
-  // The restored state replaced the edit, which is now the newest version.
+  // The restored state replaced the edit, which is now the newest earlier version.
   await detail().getByRole('button', { name: 'Item History' }).click();
-  await expect(history.locator('.item-history-entry')).toHaveCount(2);
-  await history.getByRole('button', { name: 'Reveal' }).first().click();
-  await expect(history.locator('.item-history-entry').first().getByText('second-pass-2')).toBeVisible();
+  await expect(versions).toHaveCount(3);
+  await history.getByRole('button', { name: 'Show values' }).click();
+  await expect(password.locator('del')).toHaveText('second-pass-2');
+  await expect(password.locator('ins')).toHaveText('first-pass-1');
   await history.getByRole('button', { name: 'Close' }).click();
+
+  // Restoring keeps the password log and adds the password it replaced.
+  await detail().getByRole('button', { name: 'Password History' }).click();
+  const passwords = dialog('Password History');
+  await expect(passwords.getByRole('listitem')).toHaveCount(2);
+  await passwords.getByRole('button', { name: 'Reveal' }).first().click();
+  await expect(passwords.getByRole('listitem').first()).toContainText('second-pass-2');
+  await passwords.getByRole('button', { name: 'Close' }).click();
 });
 
 test('a folder is created and an item is filed into it', async () => {
@@ -124,7 +137,7 @@ test('a folder is created and an item is filed into it', async () => {
   await page.getByRole('treeitem', { name: /Work/ }).click();
   await expect(page.locator('.item-list-title')).toHaveText('Work');
   await expect(page.getByRole('listbox').getByText('GitHub')).toBeVisible();
-  await page.getByRole('treeitem', { name: /All Items/ }).click();
+  await page.getByRole('button', { name: /^All Items/ }).click();
 });
 
 test('an item with master password reprompt stays locked until the password is entered', async () => {
@@ -150,6 +163,124 @@ test('the command palette jumps to an item', async () => {
   await expect(page.locator('.palette').getByText('GitHub')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(detail().getByRole('heading', { name: 'GitHub' })).toBeVisible();
+});
+
+test('settings replace the sidebar and Back returns to the page before', async () => {
+  const account = page.getByRole('button', { name: TEST_ACCOUNT.name });
+  await page.getByRole('link', { name: 'Generator' }).click();
+  await account.click();
+  await expect(page.getByRole('menuitem', { name: 'Sign Out' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+
+  const settings = page.getByRole('navigation', { name: 'Settings' });
+  await expect(settings.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('treeitem')).toHaveCount(0);
+  await settings.getByRole('link', { name: 'Two-step login' }).click();
+  await expect(page.getByText('Authenticator app', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/generator$/);
+  await expect(settings).toHaveCount(0);
+  await page.getByRole('button', { name: /^All Items/ }).click();
+});
+
+test('a domain rule needs two domains and is saved at once', async () => {
+  await navigateInApp('/settings/domain-rules');
+  const custom = page.getByRole('region', { name: 'Custom equivalent domains' });
+  await custom.getByRole('button', { name: 'Add', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('first-site.com');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await dialog.getByRole('textbox').fill('first-site.com\nsecond-site.com');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const toggle = custom.getByRole('switch', { name: 'first-site.com' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  // Reads the rules back from the server.
+  const reload = page.waitForResponse((response) => response.url().includes('/settings/domains') && response.request().method() === 'GET');
+  await page.getByRole('button', { name: 'Sync', exact: true }).last().click();
+  await reload;
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(custom.getByText('second-site.com')).toBeVisible();
+  await navigateInApp('/vault');
+});
+
+test('the row icon selects, and bulk edit shows its changes before applying them', async () => {
+  await navigateInApp('/vault');
+  const list = page.getByRole('listbox', { name: 'All Items' });
+  const toolbar = page.getByRole('toolbar', { name: /selected/ });
+  await list.getByRole('option', { name: /GitHub/ }).locator('.list-row-icon').click();
+  await expect(toolbar).toHaveAccessibleName('1 selected');
+  await toolbar.getByRole('button', { name: 'Cancel' }).click();
+  await expect(toolbar).toHaveCount(0);
+
+  await startNewItem('Login');
+  // The title switches the type.
+  await dialog('New Login').getByRole('button', { name: 'New Login' }).click();
+  await page.getByRole('menuitemradio', { name: 'Note' }).click();
+  const editor = dialog('New Secure Note');
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Bulk note');
+  await editor.getByRole('button', { name: 'Import .env' }).click();
+  await dialog('Import .env').locator('input[type="file"]').setInputFiles({ name: '.env', mimeType: 'text/plain', buffer: Buffer.from('KEEP=1\nEDIT=old\nDROP=x') });
+  await expect(dialog('Import .env').getByRole('complementary', { name: 'Changes' })).toContainText('3 added');
+  await dialog('Import .env').getByRole('button', { name: 'Import', exact: true }).click();
+
+  await editor.getByRole('button', { name: 'Bulk edit' }).click();
+  const bulk = dialog('Bulk edit');
+  await bulk.locator('textarea').fill('KEEP=1\nEDIT=new\nnot a pair');
+  const changes = bulk.getByRole('complementary', { name: 'Changes' });
+  await expect(changes).toContainText('1 removed');
+  await expect(changes).toContainText('DROP');
+  await expect(changes).not.toContainText('KEEP');
+  await expect(bulk.getByRole('button', { name: 'Apply' })).toBeDisabled();
+  await bulk.locator('textarea').fill('KEEP=1\nEDIT=new');
+  await bulk.getByRole('button', { name: 'Apply' }).click();
+  await expect(editor.getByRole('textbox', { name: 'EDIT' })).toHaveValue('new');
+  await expect(editor.getByRole('textbox', { name: 'DROP' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(editor).toHaveCount(0);
+});
+
+test('a Send is created, loses its password on request and is deleted after a confirmation', async () => {
+  await navigateInApp('/sends');
+  await page.getByRole('button', { name: 'New Send' }).first().click();
+  const editor = dialog('New Send');
+  await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Wifi');
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor.getByRole('alert')).toBeVisible();
+  await editor.getByRole('textbox', { name: 'Text', exact: true }).fill('guest-network-key');
+  await editor.locator('input[autocomplete="new-password"]').fill('send-pass-1');
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+
+  const row = page.getByRole('option', { name: /Wifi/ });
+  await row.click();
+  const guarded = detail().getByText('This send is password protected.');
+  await expect(detail().getByText('guest-network-key')).toBeVisible();
+  await expect(guarded).toBeVisible();
+
+  // An edit that leaves the password alone keeps it.
+  await detail().getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog('Edit Send').getByRole('textbox', { name: 'Notes' }).fill('for visitors');
+  await dialog('Edit Send').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(detail().getByText('for visitors')).toBeVisible();
+  await expect(guarded).toBeVisible();
+
+  await detail().getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialog('Edit Send').getByRole('button', { name: 'Remove: Password' }).click();
+  await dialog('Edit Send').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog('Edit Send')).toHaveCount(0);
+  await expect(guarded).toHaveCount(0);
+
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes', exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await navigateInApp('/vault');
 });
 
 test('locking the vault asks for the master password again', async () => {
@@ -257,8 +388,13 @@ test('an item alone in its folder shows no environment tabs', async () => {
 });
 
 test('compare lists each field as same, differs or missing, with secrets masked', async () => {
-  await page.getByRole('listbox', { name: 'All Items' }).getByText('Backend env').first().click();
-  await envTabs().getByRole('button', { name: 'Compare' }).click();
+  // The list shows both environments as one row, which opens them side by side.
+  await expect(page.getByRole('listbox', { name: 'All Items' }).getByText('Backend env')).toHaveCount(1);
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('Backend env').click();
+  await expect(detail().locator('thead th')).toHaveText(['Variable', 'dev', 'prod']);
+  await expect(detail().getByText('postgres://dev-db')).toHaveCount(0);
+  await detail().getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Compare' }).click();
   await expect(compareDialog()).toHaveAccessibleName('Compare environments: Backend env');
   await expect(compareDialog().locator('thead th')).toHaveText(['', 'dev', 'prod']);
 
@@ -314,17 +450,42 @@ test('a missing field is filled in from another environment and saved', async ()
   await expect(placeholder.locator('.detail-field-empty')).toHaveText('—');
 });
 
+test('the environments table edits several items in one save', async () => {
+  await page.getByRole('listbox', { name: 'All Items' }).getByText('Backend env').click();
+  await detail().getByRole('button', { name: 'Edit', exact: true }).click();
+  const editor = page.getByRole('dialog', { name: 'Edit Backend env' });
+  await editor.getByRole('textbox', { name: 'REGION prod' }).fill('us-east-1');
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  await detail().getByRole('button', { name: 'Show values' }).click();
+  await expect(detail().getByRole('row', { name: /REGION/ })).toContainText('eu-central-1');
+  await expect(detail().getByRole('row', { name: /REGION/ })).toContainText('us-east-1');
+
+  // The table has the history of each environment too.
+  await detail().getByRole('button', { name: 'Item History' }).click();
+  const history = dialog('Item History');
+  await history.getByRole('button', { name: 'prod', exact: true }).click();
+  await expect(history.getByRole('region', { name: 'REGION' })).toBeVisible();
+  await history.getByRole('button', { name: 'Show values' }).click();
+  await expect(history.getByRole('region', { name: 'REGION' }).locator('ins')).toHaveText('us-east-1');
+  await history.getByRole('button', { name: 'Close' }).click();
+  await detail().getByRole('button', { name: 'dev', exact: true }).first().click();
+});
+
 test('filling a field is recorded in item history', async () => {
   await envTabs().getByRole('button', { name: 'prod' }).click();
   await detail().getByRole('button', { name: 'Item History' }).click();
-  await expect(dialog('Item History').getByText('Differs from current: DEBUG')).toBeVisible();
+  const versions = dialog('Item History').locator('.history-versions button');
+  await expect(versions.nth(0)).toContainText('REGION');
+  await expect(versions.nth(1)).toContainText('DEBUG');
   await dialog('Item History').getByRole('button', { name: 'Close' }).click();
   await envTabs().getByRole('button', { name: 'dev' }).click();
 });
 
 test('copy as .env puts the fields on the clipboard in dotenv form', async () => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await detail().getByRole('button', { name: 'Copy as .env' }).click();
+  await detail().getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Copy as .env' }).click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain('DATABASE_URL=postgres://dev-db');
   expect(text).toContain('DEBUG=true');
@@ -376,7 +537,8 @@ test('compare is offered only for 2 to 6 selected items', async () => {
   await expect(page.getByText(/imported|import complete/i).first()).toBeVisible();
   await navigateInApp('/vault');
   await expect(list.getByText('Extra 1')).toBeVisible();
-  await expect(list.getByRole('option')).toHaveCount(7);
+  // Six rows for seven items: the two environments share one.
+  await expect(list.getByRole('option')).toHaveCount(6);
   await list.getByText('GitHub').click({ modifiers: ['ControlOrMeta'] });
   await toolbar.getByRole('button', { name: 'Select All' }).click();
   await expect(toolbar).toHaveAccessibleName('7 selected');

@@ -1020,6 +1020,14 @@ function createDemoId(prefix: string): string {
   return `demo-${prefix}-${random}`;
 }
 
+// The last five replaced passwords, newest first, as the real app keeps them.
+function demoPasswordHistory(current: Cipher | null | undefined, nextPassword: string): Cipher['passwordHistory'] {
+  const replaced = current?.login?.decPassword || '';
+  const history = current?.passwordHistory || [];
+  if (!replaced || replaced === nextPassword) return history;
+  return [{ password: replaced, decPassword: replaced, lastUsedDate: new Date().toISOString() }, ...history].slice(0, 5);
+}
+
 function cipherFromDraft(draft: VaultDraft, current?: Cipher | null): Cipher {
   const now = new Date().toISOString();
   const type = Number(draft.type || current?.type || 1) || 1;
@@ -1055,7 +1063,9 @@ function cipherFromDraft(draft: VaultDraft, current?: Cipher | null): Cipher {
       match: uri.match ?? null,
     })),
     fido2Credentials: draft.loginFido2Credentials.map((credential) => ({ ...credential })),
+    passwordRevisionDate: current && current.login?.decPassword !== draft.loginPassword ? now : current?.login?.passwordRevisionDate ?? null,
   } : null;
+  if (type === 1) next.passwordHistory = demoPasswordHistory(current, draft.loginPassword);
 
   next.card = type === 3 ? {
     ...(current?.card || {}),
@@ -1156,6 +1166,7 @@ function sendFromDraft(draft: SendDraft, current?: Send | null): Send {
     key: current?.key || createDemoId('send-key'),
     accessCount: current?.accessCount || 0,
     maxAccessCount: draft.maxAccessCount ? Number(draft.maxAccessCount) : null,
+    password: draft.password ? 'demo-hash' : draft.hasPassword ? current?.password : null,
     disabled: !!draft.disabled,
     deletionDate: new Date(Date.now() + deletionDays * 86400_000).toISOString(),
     expirationDate: expirationDays > 0 ? new Date(Date.now() + expirationDays * 86400_000).toISOString() : null,
@@ -1315,7 +1326,7 @@ const demoVersions = new Map<string, VaultItemVersion[]>();
 
 function recordDemoVersion(cipher: Cipher): void {
   const list = demoVersions.get(cipher.id) || [];
-  demoVersions.set(cipher.id, [{ id: crypto.randomUUID(), createdAt: new Date().toISOString(), cipher }, ...list].slice(0, 20));
+  demoVersions.set(cipher.id, [{ id: crypto.randomUUID(), createdAt: cipher.revisionDate || new Date().toISOString(), cipher }, ...list].slice(0, 20));
 }
 
 export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Notify, state: DemoRouteState): AppMainRoutesProps {
@@ -1375,6 +1386,7 @@ export function createDemoMainRoutesProps(base: AppMainRoutesProps, notify: Noti
       // Folder, favorite, archive and trash state stay as they are now.
       const restored: Cipher = {
         ...version.cipher,
+        passwordHistory: demoPasswordHistory(cipher, version.cipher.login?.decPassword || ''),
         folderId: cipher.folderId,
         favorite: cipher.favorite,
         archivedDate: cipher.archivedDate,
